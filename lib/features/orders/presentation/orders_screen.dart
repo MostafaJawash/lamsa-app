@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
+import 'package:lamsa_app/core/realtime/realtime_events.dart';
+import 'package:lamsa_app/core/realtime/realtime_scope.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
@@ -35,7 +39,30 @@ class OrdersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
         create: (context) => OrdersCubit(context.read<OrdersApi>())..load(),
-        child: const _OrdersView(),
+        child: const _OrdersLive(child: _OrdersView()),
+      );
+}
+
+/// Live order updates for the list (see `RealtimeScope`): a changed status
+/// shows at once, then the list is refetched through the usual `load`.
+class _OrdersLive extends StatelessWidget {
+  const _OrdersLive({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RealtimeScope(
+        onEvent: (event, {required visible}) {
+          final cubit = context.read<OrdersCubit>();
+          switch (event) {
+            case OrderStatusChanged():
+              cubit.applyLive(event.orderId, event.toStatus, event.statusLabel);
+              if (visible) unawaited(cubit.load(refresh: true));
+            case OrderCreated() || Resync() || Reconnected():
+              if (visible) unawaited(cubit.load(refresh: true));
+          }
+        },
+        child: child,
       );
 }
 
@@ -270,7 +297,36 @@ class OrderDetailScreen extends StatelessWidget {
           cubit.load(refresh: seed != null);
           return cubit;
         },
-        child: _OrderDetailView(orderId: orderId),
+        child: _OrderDetailLive(
+          orderId: orderId,
+          child: _OrderDetailView(orderId: orderId),
+        ),
+      );
+}
+
+/// Live updates for one order: its own status changes show at once, then the
+/// order is refetched; a resync or reconnect refetches it too.
+class _OrderDetailLive extends StatelessWidget {
+  const _OrderDetailLive({required this.orderId, required this.child});
+
+  final int orderId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RealtimeScope(
+        onEvent: (event, {required visible}) {
+          final cubit = context.read<OrderDetailCubit>();
+          switch (event) {
+            case OrderStatusChanged() when event.orderId == orderId:
+              cubit.applyLive(event.toStatus, event.statusLabel);
+              if (visible) unawaited(cubit.load(refresh: true));
+            case Resync() || Reconnected():
+              if (visible) unawaited(cubit.load(refresh: true));
+            case OrderStatusChanged() || OrderCreated():
+              break;
+          }
+        },
+        child: child,
       );
 }
 

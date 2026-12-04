@@ -177,6 +177,18 @@ final class OrderSummary extends Equatable {
   final ImageUrls? image;
   final String deliveryMethodName;
 
+  /// The same order with a new status (a live update).
+  OrderSummary withStatus(String status, String statusLabel) => OrderSummary(
+        id: id,
+        createdAt: createdAt,
+        status: status,
+        statusLabel: statusLabel,
+        itemsCount: itemsCount,
+        totals: totals,
+        image: image,
+        deliveryMethodName: deliveryMethodName,
+      );
+
   Map<String, dynamic> toJson() => _$OrderSummaryToJson(this);
 
   @override
@@ -261,6 +273,27 @@ final class OrderDetail extends Equatable {
   /// True only while the order is `pending`; afterwards only the store can
   /// cancel it.
   final bool canCancel;
+
+  /// The same order with a new status (a live update). Only a `pending`
+  /// order can be cancelled by the customer, so anything else clears
+  /// [canCancel] until the refetch says otherwise.
+  OrderDetail withStatus(String status, String statusLabel) => OrderDetail(
+        id: id,
+        createdAt: createdAt,
+        status: status,
+        statusLabel: statusLabel,
+        delivery: delivery,
+        paymentMethod: paymentMethod,
+        paymentStatus: paymentStatus,
+        shippingAddress: shippingAddress,
+        customerNotes: customerNotes,
+        giftMessage: giftMessage,
+        items: items,
+        totals: totals,
+        timeline: timeline,
+        cancelReason: cancelReason,
+        canCancel: canCancel && status == 'pending',
+      );
 
   Map<String, dynamic> toJson() => _$OrderDetailToJson(this);
 

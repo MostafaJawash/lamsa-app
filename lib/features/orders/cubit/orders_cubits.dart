@@ -98,6 +98,24 @@ final class OrdersCubit extends Cubit<OrdersState> {
     }
   }
 
+  /// A live status change: updates the row at once (the refetch that follows
+  /// brings everything else, and drops it if it left the active filter).
+  void applyLive(int orderId, String status, String statusLabel) {
+    if (state.status != OrdersLoad.ready) return;
+    var changed = false;
+    final items = [
+      for (final o in state.items)
+        if (o.id == orderId && (o.status != status || o.statusLabel != statusLabel))
+          () {
+            changed = true;
+            return o.withStatus(status, statusLabel);
+          }()
+        else
+          o,
+    ];
+    if (changed) emit(state.copyWith(items: items));
+  }
+
   Future<void> loadMore() async {
     if (state.status != OrdersLoad.ready || state.loadingMore || !state.hasMore) {
       return;
@@ -190,18 +208,32 @@ final class OrderDetailCubit extends Cubit<OrderDetailState> {
   final OrdersApi _api;
   final int orderId;
   final CartCubit _cart;
+  int _loadSeq = 0;
 
   /// Use an order that is already known (just placed), then refresh.
   void seed(OrderDetail order) =>
       emit(OrderDetailState(status: OrderLoad.ready, order: order));
 
+  /// A live status change for this order: shows it at once; the refetch that
+  /// follows brings the rest (timeline, totals, whether it can be cancelled).
+  void applyLive(String status, String statusLabel) {
+    final order = state.order;
+    if (state.status != OrderLoad.ready || order == null) return;
+    if (order.status == status && order.statusLabel == statusLabel) return;
+    emit(state.copyWith(order: order.withStatus(status, statusLabel)));
+  }
+
   Future<void> load({bool refresh = false}) async {
+    // Only the newest load may write (a live refetch can overlap a pull).
+    final seq = ++_loadSeq;
     if (!refresh || state.order == null) emit(const OrderDetailState());
     try {
       final order = await _api.detail(orderId);
-      if (!isClosed) emit(OrderDetailState(status: OrderLoad.ready, order: order));
+      if (!isClosed && seq == _loadSeq) {
+        emit(OrderDetailState(status: OrderLoad.ready, order: order));
+      }
     } on Object catch (e) {
-      if (isClosed) return;
+      if (isClosed || seq != _loadSeq) return;
       final notFound = e is ApiError && e.status == 404;
       emit(
         state.order != null && refresh

@@ -3,7 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/network/api_client.dart';
+import 'package:lamsa_app/core/network/app_env.dart';
 import 'package:lamsa_app/core/platform/external_links.dart';
+import 'package:lamsa_app/core/realtime/realtime_api.dart';
+import 'package:lamsa_app/core/realtime/realtime_client.dart';
+import 'package:lamsa_app/core/realtime/realtime_hub.dart';
+import 'package:lamsa_app/core/realtime/realtime_scope.dart';
 import 'package:lamsa_app/core/router/app_router.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/storage/token_storage.dart';
@@ -32,6 +37,7 @@ import 'package:lamsa_app/features/notifications/data/push_coordinator.dart';
 import 'package:lamsa_app/features/notifications/data/push_service.dart';
 import 'package:lamsa_app/features/notifications/presentation/push_widgets.dart';
 import 'package:lamsa_app/features/orders/data/orders_api.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Everything the widget tree needs, built once at startup (and replaceable
 /// with fakes in tests).
@@ -53,7 +59,9 @@ final class AppDependencies {
     required this.unread,
     required this.coordinator,
     ThemeCubit? theme,
+    RealtimeHub? realtime,
   }) : theme = theme ?? ThemeCubit(),
+       realtime = realtime ?? RealtimeHub.disabled(),
        router = buildRouter(session);
 
   /// Production wiring. The Dio/session/auth-API cycle is broken with lazy
@@ -129,7 +137,16 @@ final class AppDependencies {
       detail: catalogApi.product,
     );
     final unread = UnreadCubit(notificationsApi, session);
+    final realtimeApi = RealtimeApi(dio);
     deps = AppDependencies(
+      realtime: RealtimeHub(
+        session: session,
+        create: () => RealtimeClient(
+          ticket: realtimeApi.ticket,
+          connect: WebSocketChannel.connect,
+          origin: Uri.parse(AppEnv.origin),
+        ),
+      ),
       session: session,
       authApi: authApi,
       catalog: catalog,
@@ -181,6 +198,7 @@ final class AppDependencies {
   final UnreadCubit unread;
   final PushCoordinator coordinator;
   final ThemeCubit theme;
+  final RealtimeHub realtime;
   final GoRouter router;
 }
 
@@ -213,7 +231,9 @@ class LamsaApp extends StatelessWidget {
           BlocProvider.value(value: deps.unread),
           BlocProvider.value(value: deps.theme),
         ],
-        child: BlocBuilder<ThemeCubit, ThemeMode>(
+        child: RealtimeHubProvider(
+          hub: deps.realtime,
+          child: BlocBuilder<ThemeCubit, ThemeMode>(
           builder: (context, themeMode) => MaterialApp.router(
             themeMode: themeMode,
             debugShowCheckedModeBanner: false,
@@ -248,6 +268,7 @@ class LamsaApp extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

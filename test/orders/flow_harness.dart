@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamsa_app/app.dart';
+import 'package:lamsa_app/core/realtime/realtime_hub.dart';
 import 'package:lamsa_app/features/account/data/addresses_repository.dart';
 import 'package:lamsa_app/features/account/data/models/address_models.dart';
 import 'package:lamsa_app/features/account/presentation/location_picker.dart';
+import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 import 'package:lamsa_app/features/notifications/data/push_service.dart';
 
 import '../auth/auth_fakes.dart';
@@ -41,6 +43,7 @@ class AppFlow {
     FakeAddressesApi? addressesApi,
     PushService? push,
     FakeNotificationsApi? notifications,
+    RealtimeHub Function(SessionCubit session)? realtime,
   }) async {
     tester.view.physicalSize = const Size(420, 2400);
     tester.view.devicePixelRatio = 1;
@@ -62,6 +65,7 @@ class AppFlow {
       cartApi: theCart,
       push: push,
       notificationsApi: theNotifications,
+      realtime: realtime?.call(session),
     );
     await tester.pumpWidget(LamsaApp(deps: deps));
     await deps.session.restore();

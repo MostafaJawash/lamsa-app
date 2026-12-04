@@ -1,4 +1,5 @@
 import 'package:lamsa_app/app.dart';
+import 'package:lamsa_app/core/realtime/realtime_hub.dart';
 import 'package:lamsa_app/core/storage/token_storage.dart';
 import 'package:lamsa_app/features/account/data/addresses_api.dart';
 import 'package:lamsa_app/features/account/data/addresses_repository.dart';
@@ -250,6 +251,7 @@ AppDependencies makeDeps({
   CartApi? cartApi,
   PushService? push,
   NotificationsApi? notificationsApi,
+  RealtimeHub? realtime,
 }) {
   final store = MemoryGuestStore();
   final theCartApi = cartApi ?? FakeCartApi(FakeShop([]));
@@ -268,6 +270,7 @@ AppDependencies makeDeps({
   final thePush = push ?? PushService(_MockDevicesApi(), store: MemoryPushStore());
   late final AppDependencies deps;
   deps = AppDependencies(
+    realtime: realtime,
     session: session,
     authApi: api,
     catalog: CatalogRepository(catalogApi ?? FakeCatalogApi()),
