@@ -200,7 +200,7 @@ class _ProductListBodyState extends State<ProductListBody> {
                     crossAxisCount: 2,
                     mainAxisSpacing: gap,
                     crossAxisSpacing: gap,
-                    mainAxisExtent: cell + 140,
+                    mainAxisExtent: ProductCardView.extentFor(cell),
                   ),
                   delegate: SliverChildBuilderDelegate(
                     childCount: state.items.length,

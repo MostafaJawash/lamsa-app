@@ -53,7 +53,7 @@ class ProductRail extends StatelessWidget {
   final List<ProductCard> products;
 
   static const cardWidth = 156.0;
-  static const height = 292.0;
+  static const height = 268.0; // 156 wide: image 139 + text block 128
 
   @override
   Widget build(BuildContext context) {

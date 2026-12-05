@@ -38,6 +38,10 @@ abstract final class Strings {
       'أنت متصل بالإنترنت لكن الخادم لا يستجيب الآن. حاول بعد قليل.';
   static const homeTabGifts = 'علب الهدايا';
   static const allProducts = 'جميع المنتجات';
+  static const quickGiftsSubtitle = 'هدايا مميزة لكل مناسبة';
+  static const quickAllSubtitle = 'تصفّح كل المنتجات';
+  static const cardAddToCart = 'أضف إلى السلة';
+  static const cardChooseOptions = 'اختر الخيارات';
   static const giftsUnavailable = 'لا توجد علب هدايا حاليًا.';
   static const emptyAllProducts = 'لا توجد منتجات حاليًا.';
   static const darkMode = 'الوضع الداكن';

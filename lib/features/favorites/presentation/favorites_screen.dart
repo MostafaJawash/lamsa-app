@@ -142,7 +142,7 @@ class _FavoritesViewState extends State<_FavoritesView> {
                           mainAxisSpacing: gap,
                           crossAxisSpacing: gap,
                           // card + the action row
-                          mainAxisExtent: cell + 140 + 52,
+                          mainAxisExtent: ProductCardView.extentFor(cell) + 52,
                         ),
                         delegate: SliverChildBuilderDelegate(
                           childCount: state.items.length,

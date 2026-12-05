@@ -77,6 +77,10 @@ class _NotificationsBell extends StatelessWidget {
   }
 }
 
+/// Gradient end of the gift-boxes card (its start is the palette's accentSoft).
+const _giftEndLight = Color(0xFFE5628D);
+const _giftEndDark = Color(0xFF8A2F55);
+
 /// Two static entry points under the hero: gift boxes and all products.
 class _QuickLinks extends StatelessWidget {
   const _QuickLinks();
@@ -84,6 +88,7 @@ class _QuickLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lamsa;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         Spacing.pageGutter,
@@ -99,8 +104,9 @@ class _QuickLinks extends StatelessWidget {
                 key: const ValueKey('quick-gifts'),
                 icon: Icons.card_giftcard,
                 label: name ?? Strings.homeTabGifts,
-                background: c.accentSoft,
-                foreground: c.accent,
+                subtitle: Strings.quickGiftsSubtitle,
+                gradient: [c.accentSoft, dark ? _giftEndDark : _giftEndLight],
+                iconColor: LamsaColors.light.accent,
                 onTap: () => context.push(Routes.giftBoxes),
               ),
             ),
@@ -111,8 +117,9 @@ class _QuickLinks extends StatelessWidget {
               key: const ValueKey('quick-all'),
               icon: Icons.shopping_bag_outlined,
               label: Strings.allProducts,
-              background: c.gold.withValues(alpha: .18),
-              foreground: c.gold,
+              subtitle: Strings.quickAllSubtitle,
+              gradient: [c.lavenderSoft, c.lavender],
+              iconColor: const Color(0xFF6B4A9E),
               onTap: () => context.push(Routes.allProducts),
             ),
           ),
@@ -122,55 +129,123 @@ class _QuickLinks extends StatelessWidget {
   }
 }
 
-/// A small tinted card: icon, label and a forward chevron.
+/// A gradient card: icon in a white circle (top), label and subtitle
+/// (bottom), and a small white arrow circle in the bottom corner.
 class QuickLinkCard extends StatelessWidget {
   const QuickLinkCard({
     required this.icon,
     required this.label,
-    required this.background,
-    required this.foreground,
+    required this.subtitle,
+    required this.gradient,
+    required this.iconColor,
     required this.onTap,
     super.key,
   });
 
+  static const height = 124.0;
+
   final IconData icon;
   final String label;
-  final Color background;
-  final Color foreground;
+  final String subtitle;
+  final List<Color> gradient;
+  final Color iconColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(Radii.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Spacing.md,
-            vertical: Spacing.md,
+    final theme = Theme.of(context).textTheme;
+    final ink = context.lamsa.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(Radii.xl),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          height: height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Radii.xl),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: gradient,
+            ),
           ),
-          child: Row(
-            children: [
-              Icon(icon, color: foreground),
-              const SizedBox(width: Spacing.sm),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.md),
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    child: _WhiteCircle(
+                      size: 40,
+                      child: Icon(icon, size: 24, color: iconColor),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    bottom: 0,
+                    end: 0,
+                    child: _WhiteCircle(
+                      size: 30,
+                      child: Icon(Icons.chevron_left, size: 20, color: iconColor),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    bottom: 0,
+                    start: 0,
+                    end: 38,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.labelLarge!.copyWith(
+                            color: ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.bodySmall!.copyWith(
+                            color: ink.withValues(alpha: .75),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              Icon(Icons.chevron_left, size: 18, color: foreground),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _WhiteCircle extends StatelessWidget {
+  const _WhiteCircle({required this.size, required this.child});
+
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+    child: child,
+  );
 }
 
 /// Today's home: banners, new rail, category tiles, sale rail, brands. Same

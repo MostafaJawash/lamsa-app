@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
+import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
+import 'package:lamsa_app/core/widgets/app_messenger.dart';
+import 'package:lamsa_app/features/cart/cubit/cart_cubit.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/favorites/presentation/favorite_button.dart';
@@ -96,6 +101,16 @@ class DiscountBadge extends StatelessWidget {
 class ProductCardView extends StatelessWidget {
   const ProductCardView({required this.product, required this.onTap, super.key});
 
+  /// The image is wider than tall, which is what makes the card shorter.
+  static const imageAspect = 1.12;
+
+  /// Space the text block needs under the image (worst case: brand, two-line
+  /// name, price, swatches), with a little slack.
+  static const textBlock = 128.0;
+
+  /// Height of a card that is [width] wide.
+  static double extentFor(double width) => width / imageAspect + textBlock;
+
   final ProductCard product;
   final VoidCallback onTap;
 
@@ -115,7 +130,7 @@ class ProductCardView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
-                aspectRatio: 1,
+                aspectRatio: imageAspect,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -145,6 +160,12 @@ class ProductCardView extends StatelessWidget {
                         slug: product.slug,
                       ),
                     ),
+                    if (!soldOut)
+                      PositionedDirectional(
+                        bottom: Spacing.sm,
+                        end: Spacing.sm,
+                        child: AddToCartButton(product: product, onOpen: onTap),
+                      ),
                   ],
                 ),
               ),
@@ -168,10 +189,16 @@ class ProductCardView extends StatelessWidget {
                           .copyWith(fontWeight: FontWeight.w600, height: 1.35),
                     ),
                     const SizedBox(height: 4),
-                    PriceText(
-                      price: product.price,
-                      compareAt: product.compareAtPrice,
-                      currency: product.currency,
+                    // One line always: a long sale price scales down rather
+                    // than wrapping and pushing the card past its height.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: PriceText(
+                        price: product.price,
+                        compareAt: product.compareAtPrice,
+                        currency: product.currency,
+                      ),
                     ),
                     if (product.swatches.isNotEmpty) ...[
                       const SizedBox(height: 6),
@@ -224,4 +251,89 @@ Color hexColor(String? hex) {
   if (h.length == 3) h = h.split('').map((ch) => '$ch$ch').join();
   final value = h.length == 6 ? int.tryParse(h, radix: 16) : null;
   return value == null ? const Color(0xFFCCCCCC) : Color(0xFF000000 | value);
+}
+
+/// The round cart button on a card. A simple product is added right here
+/// (same call and toast as the product page's buy bar); a variable one needs
+/// a variant choice, so its button opens the product page instead.
+class AddToCartButton extends StatefulWidget {
+  const AddToCartButton({required this.product, required this.onOpen, super.key});
+
+  final ProductCard product;
+  final VoidCallback onOpen;
+
+  @override
+  State<AddToCartButton> createState() => _AddToCartButtonState();
+}
+
+class _AddToCartButtonState extends State<AddToCartButton> {
+  bool _adding = false;
+
+  bool get _needsChoice => widget.product.type == ProductType.variable;
+
+  Future<void> _add() async {
+    if (_needsChoice) {
+      widget.onOpen();
+      return;
+    }
+    if (_adding) return;
+    setState(() => _adding = true);
+    final router = GoRouter.maybeOf(context);
+    final error = await context.read<CartCubit>().add(
+      productId: widget.product.id,
+      quantity: 1,
+      slug: widget.product.slug,
+    );
+    if (mounted) setState(() => _adding = false);
+    if (error != null) {
+      showToast(error.text);
+      return;
+    }
+    showToast(
+      Strings.toastCartAdded,
+      actionLabel: Strings.toastCartAction,
+      onAction: router == null ? null : () => router.go(Routes.cart),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamsa;
+    return Semantics(
+      button: true,
+      label: _needsChoice ? Strings.cardChooseOptions : Strings.cardAddToCart,
+      child: Material(
+        color: c.accent,
+        shape: const CircleBorder(),
+        elevation: 2,
+        child: InkWell(
+          key: const ValueKey('add-to-cart'),
+          customBorder: const CircleBorder(),
+          onTap: _adding ? null : _add,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Center(
+              child: _adding
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.accentInk,
+                      ),
+                    )
+                  : Icon(
+                      _needsChoice
+                          ? Icons.chevron_left
+                          : Icons.add_shopping_cart,
+                      size: 20,
+                      color: c.accentInk,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
