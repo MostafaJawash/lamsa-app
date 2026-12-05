@@ -66,6 +66,8 @@ class FakeCatalogApi implements CatalogApi {
   Facets facetsData = const Facets();
   ProductDetail? detail;
   List<ProductCard> relatedData = const [];
+  List<ProductCard> bestSellersData = const [];
+  final bestSellersLimits = <int>[];
   CategoryDetail? categoryData;
   Brand? brandData;
 
@@ -126,6 +128,12 @@ class FakeCatalogApi implements CatalogApi {
   @override
   Future<ProductDetail> product(String slug) =>
       _run('product', () => detail!);
+
+  @override
+  Future<List<ProductCard>> bestSellers({required int limit}) {
+    bestSellersLimits.add(limit);
+    return _run('best-sellers', () => bestSellersData);
+  }
 
   @override
   Future<List<ProductCard>> related(String slug, {int limit = 12}) =>

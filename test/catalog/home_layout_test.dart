@@ -353,9 +353,14 @@ void main() {
                 card(2, name: 'كريم مخفّض', price: '8.50', compareAt: '10.00', discount: 15, currency: 'USD'),
               ])
             : page([card(1, name: 'منتج جديد', isNew: true)]);
+      api.bestSellersData = [
+          card(31, name: 'الأول مبيعًا'),
+          card(32, name: 'الثاني مبيعًا'),
+          card(33, name: 'الثالث مبيعًا'),
+        ];
     }
 
-    testWidgets('order: banners, gifts, new, offer, brands (no best sellers)',
+    testWidgets('order: banners, gifts, new, best sellers, offer, brands',
         (tester) async {
       seed();
       await pumpHome(tester);
@@ -364,13 +369,12 @@ void main() {
         'banners': top(find.byType(BannersCarousel)),
         'gifts': top(find.text('علبة هدايا')),
         'new': top(find.widgetWithText(SectionHeader, Strings.homeNewArrivals)),
+        'best': top(find.widgetWithText(SectionHeader, Strings.homeBestSellers)),
         'offer': top(find.widgetWithText(SectionHeader, Strings.homeOnSale)),
         'brands': top(find.widgetWithText(SectionHeader, Strings.homeBrands)),
       };
       final order = y.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-      expect(order.map((e) => e.key), ['banners', 'gifts', 'new', 'offer', 'brands']);
-      // Best sellers is intentionally not rendered yet.
-      expect(find.textContaining('الأكثر مبيع'), findsNothing);
+      expect(order.map((e) => e.key), ['banners', 'gifts', 'new', 'best', 'offer', 'brands']);
     });
 
     testWidgets('the category section is gone and categories are not fetched',
@@ -389,7 +393,7 @@ void main() {
       final rails =
           tester.widgetList<ProductRail>(find.byType(ProductRail)).toList();
       expect(rails.where((r) => r.compact), hasLength(1)); // gifts only
-      expect(rails.where((r) => !r.compact), hasLength(2)); // new + offer
+      expect(rails.where((r) => !r.compact), hasLength(3)); // new + best + offer
 
       Size cardOf(String name) => tester.getSize(find
           .ancestor(of: find.text(name), matching: find.byType(ProductCardView))
@@ -429,6 +433,90 @@ void main() {
       expect(find.text(Strings.homeEmptySale), findsOneWidget);
     });
   });
+  group('home best sellers rail', () {
+    void seed() {
+      api.productsHandler = (q) => page([card(1, name: 'منتج جديد')]);
+      api.bestSellersData = [
+        card(31, name: 'الأول مبيعًا'),
+        card(32, name: 'الثاني مبيعًا'),
+        card(33, name: 'الثالث مبيعًا'),
+      ];
+    }
+
+    testWidgets('renders the fetched products in order, with limit=8',
+        (tester) async {
+      seed();
+      await pumpHome(tester);
+      expect(api.bestSellersLimits, [8]);
+      expect(find.widgetWithText(SectionHeader, Strings.homeBestSellers), findsOneWidget);
+      final xs = [
+        for (final n in ['الأول مبيعًا', 'الثاني مبيعًا', 'الثالث مبيعًا'])
+          tester.getCenter(find.text(n)).dx,
+      ];
+      // RTL: the first item sits rightmost.
+      expect(xs[0], greaterThan(xs[1]));
+      expect(xs[1], greaterThan(xs[2]));
+    });
+
+    testWidgets('uses the standard card size, not the compact one',
+        (tester) async {
+      seed();
+      await pumpHome(tester);
+      final size = tester.getSize(find
+          .ancestor(
+            of: find.text('الأول مبيعًا'),
+            matching: find.byType(ProductCardView),
+          )
+          .first);
+      expect(size.width, ProductRail.cardWidth);
+    });
+
+    testWidgets('has no "عرض الكل" link of its own', (tester) async {
+      seed();
+      await pumpHome(tester);
+      // The gifts, new-arrivals and offer rails link onward; this one does not.
+      expect(find.text(Strings.seeAll), findsNWidgets(3));
+      final header = find.ancestor(
+        of: find.text(Strings.homeBestSellers),
+        matching: find.byType(SectionHeader),
+      );
+      expect(
+        find.descendant(of: header, matching: find.text(Strings.seeAll)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('is hidden when the list is empty', (tester) async {
+      seed();
+      api.bestSellersData = const [];
+      await pumpHome(tester);
+      expect(find.text(Strings.homeBestSellers), findsNothing);
+      expect(find.text(Strings.homeNewArrivals), findsWidgets);
+    });
+
+    testWidgets('is hidden when it fails; the rest of home loads',
+        (tester) async {
+      seed();
+      api.failing.add('best-sellers');
+      await pumpHome(tester);
+      expect(find.text(Strings.homeBestSellers), findsNothing);
+      expect(find.text('منتج جديد'), findsWidgets);
+      expect(find.text(Strings.homeEmptyNew), findsNothing);
+    });
+
+    testWidgets('pull to refresh refetches it', (tester) async {
+      seed();
+      await pumpHome(tester);
+      unawaited(
+        tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show(),
+      );
+      await tester.pumpAndSettle();
+      expect(api.count('best-sellers'), 2);
+    });
+  });
+
 }
 
 String _location(AppFlow f) =>

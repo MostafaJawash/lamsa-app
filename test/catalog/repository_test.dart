@@ -90,6 +90,26 @@ void main() {
       expect(adapter.requests.single.path, contains('limit=12'));
     });
 
+    test('best sellers: plain array, limit sent, order kept', () async {
+      final adapter = _Adapter(
+        (_) => _json([
+          card(3, name: 'ثالث').toJson(),
+          card(1, name: 'أول').toJson(),
+          card(2, name: 'ثان').toJson(),
+        ]),
+      );
+      final api = CatalogApi(
+        Dio(BaseOptions(baseUrl: 'http://x/api/v1'))..httpClientAdapter = adapter,
+      );
+      final items = await api.bestSellers(limit: 8);
+      expect(items.map((c) => c.id), [3, 1, 2]);
+      final req = adapter.requests.single;
+      expect(req.path, startsWith('/products/best-sellers'));
+      expect(req.path, contains('limit=8'));
+      // Anonymous like every catalog call: hearts come from FavoritesCubit.
+      expect(req.extra[AuthExtra.noAuth], isTrue);
+    });
+
     test('failures surface as ApiError with the backend envelope', () async {
       final adapter = _Adapter(
         (_) => _json({
@@ -150,6 +170,17 @@ void main() {
       await repo.brands();
       expect(api.count('products'), 2);
       expect(api.count('brands'), 1);
+    });
+
+    test('best sellers cache for 60 s; refresh bypasses it', () async {
+      await repo.bestSellers(limit: 8);
+      await repo.bestSellers(limit: 8);
+      expect(api.count('best-sellers'), 1);
+      now = now.add(CatalogRepository.bestSellersTtl + const Duration(seconds: 1));
+      await repo.bestSellers(limit: 8);
+      expect(api.count('best-sellers'), 2);
+      await repo.bestSellers(limit: 8, refresh: true);
+      expect(api.count('best-sellers'), 3);
     });
 
     test('refresh bypasses the cache and re-caches', () async {

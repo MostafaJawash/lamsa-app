@@ -80,6 +80,7 @@ class CatalogRepository {
   static const detailTtl = Duration(seconds: 120);
   static const taxonomyTtl = Duration(seconds: 300);
   static const bannersTtl = Duration(seconds: 120);
+  static const bestSellersTtl = Duration(seconds: 60);
 
   static const _maxFilterRetries = 3;
 
@@ -122,6 +123,16 @@ class CatalogRepository {
 
   Future<List<HomeBanner>> banners({bool refresh = false}) =>
       _cached('banners', bannersTtl, _api.banners, refresh: refresh);
+
+  Future<List<ProductCard>> bestSellers({
+    required int limit,
+    bool refresh = false,
+  }) => _cached(
+    'best-sellers:$limit',
+    bestSellersTtl,
+    () => _api.bestSellers(limit: limit),
+    refresh: refresh,
+  );
 
   Future<List<CategoryNode>> categories({bool refresh = false}) =>
       _cached('categories', taxonomyTtl, _api.categories, refresh: refresh);

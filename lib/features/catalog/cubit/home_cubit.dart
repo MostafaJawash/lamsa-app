@@ -28,10 +28,14 @@ final class GiftsLabelCubit extends Cubit<String?> {
   }
 }
 
+/// How many best sellers the home rail asks for (the endpoint is capped at 24).
+const bestSellersLimit = 8;
+
 final class HomeState extends Equatable {
   const HomeState({
     this.banners = const Section.loading(),
     this.newArrivals = const Section.loading(),
+    this.bestSellers = const Section.loading(),
     this.onSale = const Section.loading(),
     this.gifts = const Section.loading(),
     this.brands = const Section.loading(),
@@ -39,6 +43,7 @@ final class HomeState extends Equatable {
 
   final Section<List<HomeBanner>> banners;
   final Section<List<ProductCard>> newArrivals;
+  final Section<List<ProductCard>> bestSellers;
   final Section<List<ProductCard>> onSale;
   final Section<List<ProductCard>> gifts;
   final Section<List<Brand>> brands;
@@ -46,24 +51,27 @@ final class HomeState extends Equatable {
   HomeState copyWith({
     Section<List<HomeBanner>>? banners,
     Section<List<ProductCard>>? newArrivals,
+    Section<List<ProductCard>>? bestSellers,
     Section<List<ProductCard>>? onSale,
     Section<List<ProductCard>>? gifts,
     Section<List<Brand>>? brands,
   }) => HomeState(
     banners: banners ?? this.banners,
     newArrivals: newArrivals ?? this.newArrivals,
+    bestSellers: bestSellers ?? this.bestSellers,
     onSale: onSale ?? this.onSale,
     gifts: gifts ?? this.gifts,
     brands: brands ?? this.brands,
   );
 
   @override
-  List<Object?> get props => [banners, newArrivals, onSale, gifts, brands];
+  List<Object?> get props => [banners, newArrivals, bestSellers, onSale, gifts, brands];
 
   /// Every product-bearing section failed because the backend was unreachable
   /// (the banners always have a built-in fallback, so they do not count).
   bool get allConnectionFailed => [
     newArrivals,
+    bestSellers,
     onSale,
     brands,
   ].every((s) => s.isFailed && s.connection);
@@ -93,6 +101,10 @@ final class HomeCubit extends Cubit<HomeState> {
             )
             .then((r) => r.page.items),
         (s) => state.copyWith(newArrivals: s),
+      ),
+      _run(
+        _repo.bestSellers(limit: bestSellersLimit, refresh: refresh),
+        (s) => state.copyWith(bestSellers: s),
       ),
       _run(
         _repo

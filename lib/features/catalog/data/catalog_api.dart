@@ -61,6 +61,16 @@ class CatalogApi {
           ProductCard.fromJson(j),
       ];
 
+  /// Best sellers: a fixed-size plain array (no pagination), pinned products
+  /// first, then sales-ranked, then newest.
+  Future<List<ProductCard>> bestSellers({required int limit}) async => [
+        for (final j in await _list(
+          '/products/best-sellers',
+          [('limit', '$limit')],
+        ))
+          ProductCard.fromJson(j),
+      ];
+
   static String _seg(String slug) => Uri.encodeComponent(slug);
 
   Future<Map<String, dynamic>> _map(

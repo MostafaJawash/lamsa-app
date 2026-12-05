@@ -76,8 +76,8 @@ class _NotificationsBell extends StatelessWidget {
   }
 }
 
-/// Today's home: banners, gifts, new arrivals, (best sellers, pending
-/// backend), the limited-time offer rail, brands. Each section degrades on
+/// Today's home: banners, gifts, new arrivals, best sellers, the
+/// limited-time offer rail, brands. Each section degrades on
 /// its own.
 class _MainTab extends StatelessWidget {
   const _MainTab();
@@ -111,8 +111,7 @@ class _MainTab extends StatelessWidget {
               _Banners(state.banners),
               _GiftsRail(state.gifts),
               _NewRail(state.newArrivals),
-              // Best sellers (الأكثر مبيعًا) goes here once the backend
-              // exposes best-selling data; intentionally absent until then.
+              _BestSellersRail(state.bestSellers),
               _SaleRail(state.onSale),
               _BrandsRow(state.brands),
             ],
@@ -146,14 +145,15 @@ class _Rail extends StatelessWidget {
     required this.section,
     required this.title,
     required this.emptyMessage,
-    required this.seeAllRoute,
+    this.seeAllRoute,
     this.compact = false,
   });
 
   final Section<List<ProductCard>> section;
   final String title;
   final String emptyMessage;
-  final String seeAllRoute;
+  /// Null: no "عرض الكل" (nothing more to show beyond the rail).
+  final String? seeAllRoute;
 
   /// Smaller cards (the gifts rail only).
   final bool compact;
@@ -168,7 +168,9 @@ class _Rail extends StatelessWidget {
         SectionHeader(
           title: title,
           moreLabel: Strings.seeAll,
-          onMore: hasItems ? () => context.push(seeAllRoute) : null,
+          onMore: hasItems && seeAllRoute != null
+              ? () => context.push(seeAllRoute!)
+              : null,
         ),
         if (section.isLoading)
           RailSkeleton(compact: compact)
@@ -217,6 +219,26 @@ class _NewRail extends StatelessWidget {
     emptyMessage: Strings.homeEmptyNew,
     seeAllRoute: Routes.newArrivals,
   );
+}
+
+/// Best sellers: the standard rail, hidden when empty or failed. No "see all":
+/// the endpoint is a fixed-size list, so there is nothing beyond the rail.
+class _BestSellersRail extends StatelessWidget {
+  const _BestSellersRail(this.section);
+
+  final Section<List<ProductCard>> section;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasItems =
+        section.status == LoadStatus.loaded && (section.data ?? const []).isNotEmpty;
+    if (!section.isLoading && !hasItems) return const SizedBox.shrink();
+    return _Rail(
+      section: section,
+      title: Strings.homeBestSellers,
+      emptyMessage: '',
+    );
+  }
 }
 
 class _SaleRail extends StatelessWidget {
