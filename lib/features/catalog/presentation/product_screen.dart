@@ -21,6 +21,7 @@ import 'package:lamsa_app/features/catalog/presentation/categories_screen.dart'
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/product_card_view.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/sections.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/variant_pickers.dart';
 import 'package:lamsa_app/features/favorites/presentation/favorite_button.dart';
 
 class ProductScreen extends StatelessWidget {
@@ -162,13 +163,16 @@ class _LoadedState extends State<_Loaded> {
                 ],
               ),
               for (final option in product.variantOptions)
-                _OptionGroup(
+                VariantOptionGroup(
                   product: product,
                   option: option,
                   variant: variant,
+                  onPick: (key, value) => context
+                      .read<ProductDetailCubit>()
+                      .selectOption(key, value),
                 ),
               const SizedBox(height: Spacing.md),
-              _StockLine(stock: stock),
+              StockLine(stock: stock),
               if (out)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -279,152 +283,6 @@ class _ProductGalleryState extends State<ProductGallery> {
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _OptionGroup extends StatelessWidget {
-  const _OptionGroup({
-    required this.product,
-    required this.option,
-    required this.variant,
-  });
-
-  final ProductDetail product;
-  final VariantOption option;
-  final Variant? variant;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lamsa;
-    final theme = Theme.of(context).textTheme;
-    final selected = variant?.options[option.key];
-    final cubit = context.read<ProductDetailCubit>();
-    return Padding(
-      padding: const EdgeInsets.only(top: Spacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              text: '${option.label}: ',
-              children: [
-                TextSpan(
-                  text: selected ?? '',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            style: theme.bodyMedium,
-          ),
-          const SizedBox(height: Spacing.sm),
-          Wrap(
-            spacing: Spacing.md,
-            runSpacing: Spacing.sm,
-            children: [
-              for (final v in option.values)
-                () {
-                  final target =
-                      variantForValue(product, variant, option.key, v.value);
-                  final na = target == null || target.stockStatus == StockStatus.out;
-                  final on = selected == v.value;
-                  void pick() => cubit.selectOption(option.key, v.value);
-                  if (option.type == OptionType.color) {
-                    return Semantics(
-                      button: true,
-                      selected: on,
-                      label: na ? '${v.value} ${Strings.productOutShort}' : v.value,
-                      child: Tooltip(
-                        message: v.value,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: pick,
-                          child: Opacity(
-                            opacity: na ? .4 : 1,
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: on ? c.accent : c.line,
-                                  width: on ? 2 : 1,
-                                ),
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: hexColor(v.hex),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  return Opacity(
-                    opacity: na ? .5 : 1,
-                    child: ChoiceChip(
-                      selected: on,
-                      onSelected: (_) => pick(),
-                      label: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(v.value, textDirection: TextDirection.ltr),
-                          if (target != null)
-                            Text(
-                              na
-                                  ? Strings.productOutShort
-                                  : formatAmount(
-                                      target.currentPrice,
-                                      target.currency,
-                                    ),
-                              style: theme.labelSmall!.copyWith(color: c.muted),
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }(),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Availability text. The exact stock is never shown, except the backend's
-/// own "low stock" count.
-class _StockLine extends StatelessWidget {
-  const _StockLine({required this.stock});
-
-  final StockView stock;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lamsa;
-    final (text, color) = switch (stock.status) {
-      StockStatus.out => (Strings.productOut, c.danger),
-      StockStatus.low when stock.left != null =>
-        (Strings.productLow(stock.left!), c.warn),
-      StockStatus.low => (Strings.productInStock, c.warn),
-      StockStatus.inStock => (Strings.productInStock, c.ok),
-    };
-    return Row(
-      children: [
-        Icon(Icons.circle, size: 10, color: color),
-        const SizedBox(width: Spacing.sm),
-        Text(
-          text,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall!
-              .copyWith(color: color),
-        ),
       ],
     );
   }

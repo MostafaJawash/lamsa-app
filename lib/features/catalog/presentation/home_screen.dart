@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
-import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
 import 'package:lamsa_app/features/catalog/cubit/home_cubit.dart';
 import 'package:lamsa_app/features/catalog/cubit/load_status.dart';
@@ -77,179 +76,9 @@ class _NotificationsBell extends StatelessWidget {
   }
 }
 
-/// Gradient end of the gift-boxes card (its start is the palette's accentSoft).
-const _giftEndLight = Color(0xFFE5628D);
-const _giftEndDark = Color(0xFF8A2F55);
-
-/// Two static entry points under the hero: gift boxes and all products.
-class _QuickLinks extends StatelessWidget {
-  const _QuickLinks();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lamsa;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Spacing.pageGutter,
-        Spacing.md,
-        Spacing.pageGutter,
-        0,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: BlocBuilder<GiftsLabelCubit, String?>(
-              builder: (context, name) => QuickLinkCard(
-                key: const ValueKey('quick-gifts'),
-                icon: Icons.card_giftcard,
-                label: name ?? Strings.homeTabGifts,
-                subtitle: Strings.quickGiftsSubtitle,
-                gradient: [c.accentSoft, dark ? _giftEndDark : _giftEndLight],
-                iconColor: LamsaColors.light.accent,
-                onTap: () => context.push(Routes.giftBoxes),
-              ),
-            ),
-          ),
-          const SizedBox(width: Spacing.md),
-          Expanded(
-            child: QuickLinkCard(
-              key: const ValueKey('quick-all'),
-              icon: Icons.shopping_bag_outlined,
-              label: Strings.allProducts,
-              subtitle: Strings.quickAllSubtitle,
-              gradient: [c.lavenderSoft, c.lavender],
-              iconColor: const Color(0xFF6B4A9E),
-              onTap: () => context.push(Routes.allProducts),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A gradient card: icon in a white circle (top), label and subtitle
-/// (bottom), and a small white arrow circle in the bottom corner.
-class QuickLinkCard extends StatelessWidget {
-  const QuickLinkCard({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.gradient,
-    required this.iconColor,
-    required this.onTap,
-    super.key,
-  });
-
-  static const height = 124.0;
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final List<Color> gradient;
-  final Color iconColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    final ink = context.lamsa.ink;
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(Radii.xl),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          height: height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Radii.xl),
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: gradient,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(Spacing.md),
-              child: Stack(
-                children: [
-                  PositionedDirectional(
-                    top: 0,
-                    start: 0,
-                    child: _WhiteCircle(
-                      size: 40,
-                      child: Icon(icon, size: 24, color: iconColor),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    bottom: 0,
-                    end: 0,
-                    child: _WhiteCircle(
-                      size: 30,
-                      child: Icon(Icons.chevron_left, size: 20, color: iconColor),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    bottom: 0,
-                    start: 0,
-                    end: 38,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.labelLarge!.copyWith(
-                            color: ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.bodySmall!.copyWith(
-                            color: ink.withValues(alpha: .75),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WhiteCircle extends StatelessWidget {
-  const _WhiteCircle({required this.size, required this.child});
-
-  final double size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-    child: child,
-  );
-}
-
-/// Today's home: banners, new rail, category tiles, sale rail, brands. Same
-/// sections and order as lamsa-web. Each section degrades on its own.
+/// Today's home: banners, gifts, new arrivals, (best sellers, pending
+/// backend), the limited-time offer rail, brands. Each section degrades on
+/// its own.
 class _MainTab extends StatelessWidget {
   const _MainTab();
 
@@ -280,9 +109,10 @@ class _MainTab extends StatelessWidget {
             ),
             children: [
               _Banners(state.banners),
-              const _QuickLinks(),
+              _GiftsRail(state.gifts),
               _NewRail(state.newArrivals),
-              _Categories(state.categories),
+              // Best sellers (الأكثر مبيعًا) goes here once the backend
+              // exposes best-selling data; intentionally absent until then.
               _SaleRail(state.onSale),
               _BrandsRow(state.brands),
             ],
@@ -317,12 +147,16 @@ class _Rail extends StatelessWidget {
     required this.title,
     required this.emptyMessage,
     required this.seeAllRoute,
+    this.compact = false,
   });
 
   final Section<List<ProductCard>> section;
   final String title;
   final String emptyMessage;
   final String seeAllRoute;
+
+  /// Smaller cards (the gifts rail only).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -337,12 +171,36 @@ class _Rail extends StatelessWidget {
           onMore: hasItems ? () => context.push(seeAllRoute) : null,
         ),
         if (section.isLoading)
-          const RailSkeleton()
+          RailSkeleton(compact: compact)
         else if (hasItems)
-          ProductRail(products: items)
+          ProductRail(products: items, compact: compact)
         else
           SectionMessage(emptyMessage),
       ],
+    );
+  }
+}
+
+/// Gift boxes: a rail of compact cards, titled with the gifts
+/// category's own name. Hidden entirely when empty or failed.
+class _GiftsRail extends StatelessWidget {
+  const _GiftsRail(this.section);
+
+  final Section<List<ProductCard>> section;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasItems =
+        section.status == LoadStatus.loaded && (section.data ?? const []).isNotEmpty;
+    if (!section.isLoading && !hasItems) return const SizedBox.shrink();
+    return BlocBuilder<GiftsLabelCubit, String?>(
+      builder: (context, name) => _Rail(
+        section: section,
+        title: name ?? Strings.homeTabGifts,
+        emptyMessage: Strings.giftsUnavailable,
+        seeAllRoute: Routes.giftBoxes,
+        compact: true,
+      ),
     );
   }
 }
@@ -373,39 +231,6 @@ class _SaleRail extends StatelessWidget {
     emptyMessage: Strings.homeEmptySale,
     seeAllRoute: Routes.sale,
   );
-}
-
-class _Categories extends StatelessWidget {
-  const _Categories(this.section);
-
-  final Section<List<CategoryTile>> section;
-
-  @override
-  Widget build(BuildContext context) {
-    final tiles = section.data ?? const <CategoryTile>[];
-    // Hidden when empty or failed, like lamsa-web.
-    if (!section.isLoading && tiles.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(title: Strings.homeByCategory),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Spacing.pageGutter),
-          child: section.isLoading
-              ? const SkeletonBox(height: 160)
-              : GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: Spacing.md,
-                  crossAxisSpacing: Spacing.md,
-                  childAspectRatio: .95,
-                  children: [for (final t in tiles) CategoryTileView(tile: t)],
-                ),
-        ),
-      ],
-    );
-  }
 }
 
 class _BrandsRow extends StatelessWidget {

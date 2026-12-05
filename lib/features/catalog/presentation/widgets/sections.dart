@@ -48,25 +48,39 @@ class SectionHeader extends StatelessWidget {
 
 /// Horizontal rail of product cards.
 class ProductRail extends StatelessWidget {
-  const ProductRail({required this.products, super.key});
+  const ProductRail({
+    required this.products,
+    this.compact = false,
+    super.key,
+  });
 
   final List<ProductCard> products;
+
+  /// The smaller card used only by the home gifts rail.
+  final bool compact;
 
   static const cardWidth = 156.0;
   static const height = 268.0; // 156 wide: image 139 + text block 128
 
+  static const compactCardWidth = 124.0;
+  static final compactHeight = ProductCardView.extentFor(
+    compactCardWidth,
+    compact: true,
+  ).ceilToDouble(); // image 111 + text block 108
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: height,
+      height: compact ? compactHeight : height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: Spacing.pageGutter),
         itemCount: products.length,
         separatorBuilder: (_, _) => const SizedBox(width: Spacing.md),
         itemBuilder: (context, i) => SizedBox(
-          width: cardWidth,
+          width: compact ? compactCardWidth : cardWidth,
           child: ProductCardView(
+            compact: compact,
             product: products[i],
             onTap: () => context.push('${Routes.product}/${Uri.encodeComponent(products[i].slug)}'),
           ),
@@ -78,21 +92,23 @@ class ProductRail extends StatelessWidget {
 
 /// Placeholder boxes while a rail loads.
 class RailSkeleton extends StatelessWidget {
-  const RailSkeleton({super.key});
+  const RailSkeleton({this.compact = false, super.key});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: ProductRail.height,
+      height: compact ? ProductRail.compactHeight : ProductRail.height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: Spacing.pageGutter),
         itemCount: 4,
         separatorBuilder: (_, _) => const SizedBox(width: Spacing.md),
-        itemBuilder: (_, _) => const SizedBox(
-          width: ProductRail.cardWidth,
-          child: SkeletonBox(radius: Radii.xl),
+        itemBuilder: (_, _) => SizedBox(
+          width: compact ? ProductRail.compactCardWidth : ProductRail.cardWidth,
+          child: const SkeletonBox(radius: Radii.xl),
         ),
       ),
     );

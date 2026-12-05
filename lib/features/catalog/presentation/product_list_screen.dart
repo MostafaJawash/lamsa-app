@@ -5,16 +5,26 @@ import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
+import 'package:lamsa_app/features/catalog/cubit/load_status.dart';
 import 'package:lamsa_app/features/catalog/cubit/product_list_cubit.dart';
+import 'package:lamsa_app/features/catalog/cubit/taxonomy_cubits.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
 import 'package:lamsa_app/features/catalog/data/list_filters.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/product_list_body.dart';
 
 /// Category, brand, "new" and "sale" screens: one screen, four scopes.
 class ProductListScreen extends StatelessWidget {
-  const ProductListScreen({required this.scope, super.key});
+  const ProductListScreen({
+    required this.scope,
+    this.showCategoryStrip = false,
+    super.key,
+  });
 
   final ListScope scope;
+
+  /// A chip per top-level category above the list (the all-products tab), so
+  /// categories stay one tap away.
+  final bool showCategoryStrip;
 
   String? get _fixedTitle => switch (scope) {
     NewScope() => Strings.newArrivals,
@@ -40,6 +50,7 @@ class ProductListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final list = ProductListBody(emptyMessage: _emptyMessage, subtitle: _subtitle);
     return BlocProvider(
       create: (context) =>
           ProductListCubit(context.read<CatalogRepository>(), scope)..load(),
@@ -61,7 +72,58 @@ class ProductListScreen extends StatelessWidget {
             ),
           ],
         ),
-        body: ProductListBody(emptyMessage: _emptyMessage, subtitle: _subtitle),
+        body: showCategoryStrip
+            ? Column(
+                children: [
+                  const CategoryChipStrip(),
+                  Expanded(child: list),
+                ],
+              )
+            : list,
+      ),
+    );
+  }
+}
+
+/// Horizontal chips, one per top-level category; each opens that category.
+/// Hidden while loading, when empty and when the lookup failed: the list
+/// below is the screen's real content.
+class CategoryChipStrip extends StatelessWidget {
+  const CategoryChipStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) =>
+          CategoriesCubit(context.read<CatalogRepository>())..load(),
+      child: BlocBuilder<CategoriesCubit, Section<List<CategoryTile>>>(
+        builder: (context, section) {
+          final tiles = section.data ?? const <CategoryTile>[];
+          if (section.status != LoadStatus.loaded || tiles.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          final c = context.lamsa;
+          return SizedBox(
+            height: 48,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.pageGutter,
+                vertical: Spacing.xs,
+              ),
+              itemCount: tiles.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
+              itemBuilder: (context, i) => ActionChip(
+                label: Text(tiles[i].name),
+                onPressed: () =>
+                    context.push(Routes.categoryPath(tiles[i].slug)),
+                backgroundColor: c.surface,
+                side: BorderSide(color: c.line),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

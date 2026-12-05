@@ -48,7 +48,9 @@ void main() {
         ..brandsData = const [
           Brand(id: 7, name: 'بيلا', slug: 'bella', productCount: 3),
         ]
-        ..productsHandler = (q) => queryValue(q, 'on_sale') == 'true'
+        ..productsHandler = (q) => queryValue(q, 'category') != null
+            ? page([]) // no gifts here
+            : queryValue(q, 'on_sale') == 'true'
             ? page([card(2, name: 'كريم مخفّض', price: '8.50', compareAt: '10.00', discount: 15, currency: 'USD')])
             : page([card(1, name: 'أحمر شفاه', isNew: true, swatches: const [Swatch(name: 'وردي', hex: '#FF99AA')])]);
 
@@ -67,8 +69,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text(Strings.homeByCategory), findsOneWidget);
-      expect(find.text('مكياج'), findsOneWidget);
+      // The category section is gone: categories are not even fetched.
+      expect(api.count('categories'), 0);
+      expect(find.text('مكياج'), findsNothing);
       expect(find.text(Strings.homeOnSale), findsOneWidget);
       expect(find.text('كريم مخفّض'), findsOneWidget);
       // Sale card: discount badge, struck regular price, dollars (not SYP).
@@ -97,15 +100,14 @@ void main() {
       expect(find.text(Strings.homeEmptyNew), findsOneWidget);
       expect(find.text(Strings.homeOnSale), findsOneWidget);
       expect(find.text(Strings.homeEmptySale), findsOneWidget);
-      // Categories and brands sections disappear when empty.
-      expect(find.text(Strings.homeByCategory), findsNothing);
+      // The brands section disappears when empty.
       expect(find.text(Strings.homeBrands), findsNothing);
     });
 
     testWidgets('every endpoint failing still renders the same fallbacks',
         (tester) async {
       await tallSurface(tester);
-      api.failing.addAll(['banners', 'products', 'categories', 'brands']);
+      api.failing.addAll(['banners', 'products', 'brands']);
       await pumpCatalog(tester, const HomeScreen(), repo);
       await tester.pumpAndSettle();
 
@@ -128,7 +130,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('سيروم'), findsWidgets);
-      expect(find.text('مكياج'), findsOneWidget);
+      expect(find.text('مكياج'), findsNothing); // no category section
       expect(find.text(Strings.homeBrands), findsNothing);
     });
 

@@ -9,7 +9,7 @@ import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
 /// App frame with the 5-tab bottom navigation. Each tab keeps its own
 /// navigation stack and scroll position (`StatefulShellRoute`).
 ///
-/// Order (RTL, so the first tab sits on the right): الرئيسية، الأقسام،
+/// Order (RTL, so the first tab sits on the right): الرئيسية، كل المنتجات،
 /// المفضلة، السلة، حسابي.
 class MainShell extends StatelessWidget {
   const MainShell({required this.shell, super.key});
@@ -38,11 +38,11 @@ class MainShell extends StatelessWidget {
               selected: shell.currentIndex == 1,
               child: Icon(
                 shell.currentIndex == 1
-                    ? Icons.grid_view_rounded
-                    : Icons.grid_view_outlined,
+                    ? Icons.shopping_bag
+                    : Icons.shopping_bag_outlined,
               ),
             ),
-            label: Strings.categories,
+            label: Strings.allProducts,
           ),
           NavigationDestination(
             icon: NavBounce(

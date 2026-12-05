@@ -14,8 +14,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     required this.accentInk,
     required this.accentSoft,
     required this.gold,
-    required this.lavenderSoft,
-    required this.lavender,
     required this.ok,
     required this.warn,
     required this.danger,
@@ -31,10 +29,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
   final Color accentInk;
   final Color accentSoft;
   final Color gold;
-
-  /// Soft and mid lavender, the all-products quick link's gradient.
-  final Color lavenderSoft;
-  final Color lavender;
   final Color ok;
   final Color warn;
   final Color danger;
@@ -50,8 +44,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     accentInk: Color(0xFFFFFFFF),
     accentSoft: Color(0xFFF7DCE6),
     gold: Color(0xFFB8935A),
-    lavenderSoft: Color(0xFFE9DDF5),
-    lavender: Color(0xFF9B7BC9),
     ok: Color(0xFF2F7D5B),
     warn: Color(0xFFB7791F),
     danger: Color(0xFFB42318),
@@ -68,8 +60,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     accentInk: Color(0xFF1A0F16),
     accentSoft: Color(0xFF3D1E2D),
     gold: Color(0xFFD9B98C),
-    lavenderSoft: Color(0xFF2E2440),
-    lavender: Color(0xFF5B4585),
     ok: Color(0xFF5CC08F),
     warn: Color(0xFFE3A84A),
     danger: Color(0xFFF2735F),
@@ -87,8 +77,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     Color? accentInk,
     Color? accentSoft,
     Color? gold,
-    Color? lavenderSoft,
-    Color? lavender,
     Color? ok,
     Color? warn,
     Color? danger,
@@ -104,8 +92,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
       accentInk: accentInk ?? this.accentInk,
       accentSoft: accentSoft ?? this.accentSoft,
       gold: gold ?? this.gold,
-      lavenderSoft: lavenderSoft ?? this.lavenderSoft,
-      lavender: lavender ?? this.lavender,
       ok: ok ?? this.ok,
       warn: warn ?? this.warn,
       danger: danger ?? this.danger,
@@ -127,8 +113,6 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
       accentInk: l(accentInk, other.accentInk),
       accentSoft: l(accentSoft, other.accentSoft),
       gold: l(gold, other.gold),
-      lavenderSoft: l(lavenderSoft, other.lavenderSoft),
-      lavender: l(lavender, other.lavender),
       ok: l(ok, other.ok),
       warn: l(warn, other.warn),
       danger: l(danger, other.danger),

@@ -32,7 +32,7 @@ void main() {
     // Five tabs in the agreed order.
     for (final label in [
       Strings.home,
-      Strings.categories,
+      Strings.allProducts,
       Strings.favorites,
       Strings.cart,
       Strings.account,

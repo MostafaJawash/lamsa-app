@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
-import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
-import 'package:lamsa_app/core/widgets/app_messenger.dart';
-import 'package:lamsa_app/features/cart/cubit/cart_cubit.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/add_to_cart_button.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/favorites/presentation/favorite_button.dart';
 
@@ -99,7 +95,12 @@ class DiscountBadge extends StatelessWidget {
 /// Catalog card used by grids and rails. Sold-out products are dimmed with a
 /// "نفدت الكمية" badge. The heart is visible but not built yet (snackbar).
 class ProductCardView extends StatelessWidget {
-  const ProductCardView({required this.product, required this.onTap, super.key});
+  const ProductCardView({
+    required this.product,
+    required this.onTap,
+    this.compact = false,
+    super.key,
+  });
 
   /// The image is wider than tall, which is what makes the card shorter.
   static const imageAspect = 1.12;
@@ -108,8 +109,17 @@ class ProductCardView extends StatelessWidget {
   /// name, price, swatches), with a little slack.
   static const textBlock = 128.0;
 
+  /// Text block of the [compact] card (smaller type, same worst case:
+  /// brand, two-line name, price, swatches).
+  static const compactTextBlock = 108.0;
+
   /// Height of a card that is [width] wide.
-  static double extentFor(double width) => width / imageAspect + textBlock;
+  static double extentFor(double width, {bool compact = false}) =>
+      width / imageAspect + (compact ? compactTextBlock : textBlock);
+
+  /// A smaller card for dense rails (the home gifts rail). The shared card
+  /// everywhere else keeps its default size.
+  final bool compact;
 
   final ProductCard product;
   final VoidCallback onTap;
@@ -164,13 +174,13 @@ class ProductCardView extends StatelessWidget {
                       PositionedDirectional(
                         bottom: Spacing.sm,
                         end: Spacing.sm,
-                        child: AddToCartButton(product: product, onOpen: onTap),
+                        child: AddToCartButton(product: product),
                       ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(Spacing.sm),
+                padding: EdgeInsets.all(compact ? 6 : Spacing.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -185,10 +195,10 @@ class ProductCardView extends StatelessWidget {
                       product.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.bodyMedium!
+                      style: (compact ? theme.bodySmall! : theme.bodyMedium!)
                           .copyWith(fontWeight: FontWeight.w600, height: 1.35),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: compact ? 2 : 4),
                     // One line always: a long sale price scales down rather
                     // than wrapping and pushing the card past its height.
                     FittedBox(
@@ -201,7 +211,7 @@ class ProductCardView extends StatelessWidget {
                       ),
                     ),
                     if (product.swatches.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: compact ? 4 : 6),
                       Semantics(
                         label: Strings.cardColors,
                         child: Wrap(
@@ -251,89 +261,4 @@ Color hexColor(String? hex) {
   if (h.length == 3) h = h.split('').map((ch) => '$ch$ch').join();
   final value = h.length == 6 ? int.tryParse(h, radix: 16) : null;
   return value == null ? const Color(0xFFCCCCCC) : Color(0xFF000000 | value);
-}
-
-/// The round cart button on a card. A simple product is added right here
-/// (same call and toast as the product page's buy bar); a variable one needs
-/// a variant choice, so its button opens the product page instead.
-class AddToCartButton extends StatefulWidget {
-  const AddToCartButton({required this.product, required this.onOpen, super.key});
-
-  final ProductCard product;
-  final VoidCallback onOpen;
-
-  @override
-  State<AddToCartButton> createState() => _AddToCartButtonState();
-}
-
-class _AddToCartButtonState extends State<AddToCartButton> {
-  bool _adding = false;
-
-  bool get _needsChoice => widget.product.type == ProductType.variable;
-
-  Future<void> _add() async {
-    if (_needsChoice) {
-      widget.onOpen();
-      return;
-    }
-    if (_adding) return;
-    setState(() => _adding = true);
-    final router = GoRouter.maybeOf(context);
-    final error = await context.read<CartCubit>().add(
-      productId: widget.product.id,
-      quantity: 1,
-      slug: widget.product.slug,
-    );
-    if (mounted) setState(() => _adding = false);
-    if (error != null) {
-      showToast(error.text);
-      return;
-    }
-    showToast(
-      Strings.toastCartAdded,
-      actionLabel: Strings.toastCartAction,
-      onAction: router == null ? null : () => router.go(Routes.cart),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lamsa;
-    return Semantics(
-      button: true,
-      label: _needsChoice ? Strings.cardChooseOptions : Strings.cardAddToCart,
-      child: Material(
-        color: c.accent,
-        shape: const CircleBorder(),
-        elevation: 2,
-        child: InkWell(
-          key: const ValueKey('add-to-cart'),
-          customBorder: const CircleBorder(),
-          onTap: _adding ? null : _add,
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Center(
-              child: _adding
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: c.accentInk,
-                      ),
-                    )
-                  : Icon(
-                      _needsChoice
-                          ? Icons.chevron_left
-                          : Icons.add_shopping_cart,
-                      size: 20,
-                      color: c.accentInk,
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

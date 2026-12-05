@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/catalog/presentation/home_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/product_list_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_bits.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/product_card_view.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/banners_carousel.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/sections.dart';
 import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
@@ -34,6 +36,9 @@ const _gifts = CategoryDetail(
 
 const _serverError =
     ApiError(code: 'INTERNAL_ERROR', backendMessage: null, status: 500);
+
+bool _isGifts(List<(String, String)> q) =>
+    queryValue(q, 'category') == giftsCategorySlug;
 
 void main() {
   late FakeCatalogApi api;
@@ -65,49 +70,99 @@ void main() {
       expect(find.byIcon(Icons.notifications_none), findsOneWidget);
     });
 
-    testWidgets('hero is shorter and the two cards sit directly below it',
+    testWidgets('hero is shorter and the gifts rail sits directly under it',
         (tester) async {
+      api
+        ..categoryData = _gifts
+        ..productsHandler = (q) => _isGifts(q)
+            ? page([card(7, name: 'علبة الورد')])
+            : page([card(1, name: 'منتج عادي')]);
       await pumpHome(tester);
       expect(BannersCarousel.height, lessThan(168));
       final hero = tester.getRect(find.byType(PageView));
-      final gifts = tester.getRect(find.byKey(const ValueKey('quick-gifts')));
-      final all = tester.getRect(find.byKey(const ValueKey('quick-all')));
       expect(hero.height, BannersCarousel.height);
-      expect(gifts.top, greaterThanOrEqualTo(hero.bottom));
-      expect(gifts.top - hero.bottom, lessThan(60)); // only the dots + gap
-      expect(gifts.top, all.top);
-      expect(gifts.height, all.height);
-      // Side by side, filling the width (RTL: gifts on the right).
-      expect(gifts.left, greaterThan(all.left));
-      expect(all.left, closeTo(16, 1));
-      expect(gifts.right, closeTo(420 - 16, 1));
-      expect(find.text(Strings.allProducts), findsOneWidget);
-      expect(find.byIcon(Icons.card_giftcard), findsOneWidget);
-      expect(find.byIcon(Icons.shopping_bag_outlined), findsOneWidget);
+      final title = tester.getRect(find.text('علبة هدايا').first);
+      expect(title.top, greaterThanOrEqualTo(hero.bottom));
+      expect(title.top - hero.bottom, lessThan(80)); // dots + header padding
+      // The quick-link cards are gone.
+      expect(find.byKey(const ValueKey('quick-gifts')), findsNothing);
+      expect(find.byKey(const ValueKey('quick-all')), findsNothing);
+      expect(find.byIcon(Icons.card_giftcard), findsNothing);
     });
 
-    testWidgets('gift card label is the category own name', (tester) async {
-      api.categoryData = _gifts;
+    testWidgets('gifts rail: category products, same rail widget as new arrivals',
+        (tester) async {
+      api
+        ..categoryData = _gifts
+        ..productsHandler = (q) => _isGifts(q)
+            ? page([card(7, name: 'علبة الورد')])
+            : page([card(1, name: 'منتج عادي')]);
       await pumpHome(tester);
-      expect(
-        find.descendant(
-            of: find.byKey(const ValueKey('quick-gifts')),
-            matching: find.text('علبة هدايا')),
-        findsOneWidget,
-      );
+      expect(find.text('علبة الورد'), findsOneWidget);
+      expect(api.productQueries.any(_isGifts), isTrue);
+      // new, sale and gifts rails all use ProductRail.
+      expect(find.byType(ProductRail), findsNWidgets(3));
+      // Header: "عرض الكل" with the chevron, for new, sale and gifts.
+      expect(find.text(Strings.seeAll), findsNWidgets(3));
     });
 
-    testWidgets('gift card falls back to its default label', (tester) async {
+    testWidgets('gifts rail title falls back to the default label',
+        (tester) async {
       api.errorFor = (name, q) => name == 'category' ? _serverError : null;
+      api.productsHandler = (q) => _isGifts(q)
+          ? page([card(7, name: 'علبة الورد')])
+          : page([card(1, name: 'منتج عادي')]);
       await pumpHome(tester);
       expect(find.text(Strings.homeTabGifts), findsOneWidget);
+      expect(find.text('علبة الورد'), findsOneWidget);
     });
 
-    testWidgets('cards stay visible when banners fail', (tester) async {
-      api.errorFor = (name, q) => name == 'banners' ? _serverError : null;
+    testWidgets('gifts rail is hidden when empty', (tester) async {
+      api
+        ..categoryData = _gifts
+        ..productsHandler =
+            (q) => _isGifts(q) ? page([]) : page([card(1, name: 'منتج عادي')]);
       await pumpHome(tester);
-      expect(find.byKey(const ValueKey('quick-gifts')), findsOneWidget);
-      expect(find.byKey(const ValueKey('quick-all')), findsOneWidget);
+      expect(find.text('علبة هدايا'), findsNothing);
+      expect(find.text(Strings.giftsUnavailable), findsNothing);
+      expect(find.byType(ProductRail), findsNWidgets(2));
+    });
+
+    testWidgets('gifts rail is hidden when it fails; the rest of home loads',
+        (tester) async {
+      api.categoryData = _gifts;
+      api.productsHandler = (q) => page([card(1, name: 'منتج عادي')]);
+      api.errorFor =
+          (name, q) => name == 'products' && _isGifts(q) ? _serverError : null;
+      await pumpHome(tester);
+      expect(find.text('علبة هدايا'), findsNothing);
+      expect(find.text(Strings.giftsUnavailable), findsNothing);
+      expect(find.text(Strings.homeNewArrivals), findsWidgets);
+    });
+
+    testWidgets('gifts "see all" opens /gifts', (tester) async {
+      tester.view.physicalSize = const Size(420, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      api
+        ..categoryData = _gifts
+        ..productsHandler = (q) => _isGifts(q)
+            ? page([card(7, name: 'علبة الورد')])
+            : page([card(1, name: 'منتج عادي')]);
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+        GoRoute(
+          path: Routes.giftBoxes,
+          builder: (_, _) => const Scaffold(body: Text('GIFTS-PAGE')),
+        ),
+      ]);
+      addTearDown(router.dispose);
+      await pumpCatalogRouter(tester, router, repo);
+      // The gifts rail is the first one under the hero.
+      final seeAll = find.text(Strings.seeAll).first;
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(find.text('GIFTS-PAGE'), findsOneWidget);
     });
 
     testWidgets('connection state when everything is offline', (tester) async {
@@ -127,7 +182,8 @@ void main() {
         ..brandsData = const [
           Brand(id: 7, name: 'بيلا', slug: 'bella', productCount: 3),
         ]
-        ..productsHandler = (q) => page([card(1, name: 'سيروم')]);
+        ..productsHandler =
+            (q) => _isGifts(q) ? page([]) : page([card(1, name: 'سيروم')]);
       await pumpHome(tester);
       expect(find.text(Strings.seeAll), findsNWidgets(2));
       expect(find.text(Strings.allBrands), findsOneWidget);
@@ -188,37 +244,21 @@ void main() {
     });
   });
 
-  group('quick-link cards (full app)', () {
-    testWidgets('gift card opens /gifts scoped to the gifts category',
-        (tester) async {
-      final f = await AppFlow.launch(tester);
-      await tester.tap(find.byKey(const ValueKey('quick-gifts')));
-      await tester.pumpAndSettle();
-      expect(_location(f), Routes.giftBoxes);
-      expect(tester.widget<ProductListScreen>(find.byType(ProductListScreen)).scope,
-          const CategoryScope(giftsCategorySlug));
-    });
-
-    testWidgets('all-products card opens /products with its own title',
-        (tester) async {
-      final f = await AppFlow.launch(tester);
-      await tester.tap(find.byKey(const ValueKey('quick-all')));
-      await tester.pumpAndSettle();
-      expect(_location(f), Routes.allProducts);
-      expect(tester.widget<ProductListScreen>(find.byType(ProductListScreen)).scope,
-          const AllProductsScope());
-      expect(
-        find.descendant(
-            of: find.byType(AppBar), matching: find.text(Strings.allProducts)),
-        findsOneWidget,
-      );
-    });
-
+  group('home in the full app', () {
     testWidgets('bell opens the real inbox when signed in', (tester) async {
       final f = await AppFlow.launch(tester);
       await tester.tap(find.byIcon(Icons.notifications_none).first);
       await tester.pumpAndSettle();
       expect(_location(f), Routes.notifications);
+    });
+
+    testWidgets('/gifts is scoped to the gifts category', (tester) async {
+      final f = await AppFlow.launch(tester);
+      unawaited(f.deps.router.push<Object?>(Routes.giftBoxes));
+      await tester.pumpAndSettle();
+      expect(_location(f), Routes.giftBoxes);
+      expect(tester.widget<ProductListScreen>(find.byType(ProductListScreen)).scope,
+          const CategoryScope(giftsCategorySlug));
     });
   });
 
@@ -294,6 +334,99 @@ void main() {
         expect(src, isNot(contains('IBMPlexSansArabic')), reason: f.path);
         expect(src, isNot(contains('ReemKufi')), reason: f.path);
       }
+    });
+  });
+  group('home sections: order, gifts card size, offer rail', () {
+    void seed() {
+      api
+        ..categoryData = _gifts
+        ..categoriesData = const [
+          CategoryNode(id: 1, name: 'مكياج', slug: 'makeup', productCount: 4),
+        ]
+        ..brandsData = const [
+          Brand(id: 7, name: 'بيلا', slug: 'bella', productCount: 3),
+        ]
+        ..productsHandler = (q) => _isGifts(q)
+            ? page([card(7, name: 'علبة الورد')])
+            : queryValue(q, 'on_sale') == 'true'
+            ? page([
+                card(2, name: 'كريم مخفّض', price: '8.50', compareAt: '10.00', discount: 15, currency: 'USD'),
+              ])
+            : page([card(1, name: 'منتج جديد', isNew: true)]);
+    }
+
+    testWidgets('order: banners, gifts, new, offer, brands (no best sellers)',
+        (tester) async {
+      seed();
+      await pumpHome(tester);
+      double top(Finder f) => tester.getTopLeft(f.first).dy;
+      final y = {
+        'banners': top(find.byType(BannersCarousel)),
+        'gifts': top(find.text('علبة هدايا')),
+        'new': top(find.widgetWithText(SectionHeader, Strings.homeNewArrivals)),
+        'offer': top(find.widgetWithText(SectionHeader, Strings.homeOnSale)),
+        'brands': top(find.widgetWithText(SectionHeader, Strings.homeBrands)),
+      };
+      final order = y.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+      expect(order.map((e) => e.key), ['banners', 'gifts', 'new', 'offer', 'brands']);
+      // Best sellers is intentionally not rendered yet.
+      expect(find.textContaining('الأكثر مبيع'), findsNothing);
+    });
+
+    testWidgets('the category section is gone and categories are not fetched',
+        (tester) async {
+      seed();
+      await pumpHome(tester);
+      expect(find.text('تسوّق حسب القسم'), findsNothing);
+      expect(find.text('مكياج'), findsNothing);
+      expect(api.count('categories'), 0);
+    });
+
+    testWidgets('gifts cards are smaller than the standard rail cards',
+        (tester) async {
+      seed();
+      await pumpHome(tester);
+      final rails =
+          tester.widgetList<ProductRail>(find.byType(ProductRail)).toList();
+      expect(rails.where((r) => r.compact), hasLength(1)); // gifts only
+      expect(rails.where((r) => !r.compact), hasLength(2)); // new + offer
+
+      Size cardOf(String name) => tester.getSize(find
+          .ancestor(of: find.text(name), matching: find.byType(ProductCardView))
+          .first);
+      final gift = cardOf('علبة الورد');
+      final standard = cardOf('منتج جديد');
+      expect(gift.width, ProductRail.compactCardWidth);
+      expect(standard.width, ProductRail.cardWidth);
+      expect(gift.height, lessThan(standard.height));
+      expect(ProductRail.compactHeight, lessThan(ProductRail.height));
+      // Sized to the content: the card fills the rail exactly.
+      expect(gift.height, closeTo(ProductRail.compactHeight, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('offer rail: discounted products, no countdown', (tester) async {
+      seed();
+      await pumpHome(tester);
+      expect(
+        api.productQueries.any((q) => queryValue(q, 'on_sale') == 'true'),
+        isTrue,
+      );
+      expect(find.text('كريم مخفّض'), findsOneWidget);
+      expect(find.text('−15٪'), findsOneWidget);
+      expect(find.byIcon(Icons.timer_outlined), findsNothing);
+      expect(find.textContaining('ينتهي'), findsNothing);
+    });
+
+    testWidgets('offer rail shows its empty message when nothing is on sale',
+        (tester) async {
+      seed();
+      api.productsHandler = (q) => queryValue(q, 'on_sale') == 'true'
+          ? page([])
+          : page([card(1, name: 'منتج جديد')]);
+      await pumpHome(tester);
+      expect(find.text(Strings.homeOnSale), findsOneWidget);
+      expect(find.text(Strings.homeEmptySale), findsOneWidget);
     });
   });
 }

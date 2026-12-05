@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamsa_app/core/strings.dart';
-import 'package:lamsa_app/core/theme/app_theme.dart';
-import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/features/cart/data/guest_codec.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
@@ -63,6 +61,7 @@ Future<void> pumpCard(
   double width = 156,
   ThemeData? theme,
   VoidCallback? onTap,
+  bool compact = false,
 }) async {
   await pumpCatalog(
     tester,
@@ -76,8 +75,8 @@ Future<void> pumpCard(
             padding: const EdgeInsets.all(8),
             child: SizedBox(
               width: width,
-              height: ProductCardView.extentFor(width),
-              child: ProductCardView(product: product, onTap: onTap ?? () {}),
+              height: ProductCardView.extentFor(width, compact: compact),
+              child: ProductCardView(product: product, onTap: onTap ?? () {}, compact: compact),
             ),
           ),
         ),
@@ -95,6 +94,20 @@ void main() {
       expect(ProductCardView.extentFor(156), lessThan(156 + 136));
       expect(ProductRail.height, lessThan(292));
       expect(ProductRail.height, ProductCardView.extentFor(ProductRail.cardWidth).ceilToDouble());
+    });
+
+    testKit('compact card: smaller than the standard one, same worst case fits',
+        (tester) async {
+      expect(ProductCardView.compactTextBlock, lessThan(ProductCardView.textBlock));
+      expect(
+        ProductCardView.extentFor(ProductRail.compactCardWidth, compact: true),
+        lessThan(ProductCardView.extentFor(ProductRail.cardWidth)),
+      );
+      // The default (non-compact) size is untouched.
+      expect(ProductCardView.extentFor(156), 156 / ProductCardView.imageAspect + 128);
+      await pumpCard(tester, worstCase(), width: ProductRail.compactCardWidth, compact: true);
+      expect(tester.getSize(find.byType(ProductCardView)).height, closeTo(ProductRail.compactHeight, 1));
+      expect(tester.takeException(), isNull);
     });
 
     for (final w in [156.0, 188.0, 200.0]) {
@@ -165,17 +178,6 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
     });
 
-    testKit('a variable product opens its page instead of adding', (tester) async {
-      var opened = 0;
-      await pumpCard(tester, card(1).copyWithType(ProductType.variable),
-          onTap: () => opened++);
-      expect(find.byIcon(Icons.add_shopping_cart), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('add-to-cart')));
-      await tester.pumpAndSettle();
-      expect(opened, 1);
-      expect(kit.cart.state.count, 0);
-    });
-
     testKit('a sold-out product has no add button', (tester) async {
       await pumpCard(tester, card(1, inStock: false));
       expect(find.byKey(const ValueKey('add-to-cart')), findsNothing);
@@ -231,125 +233,6 @@ void main() {
     });
   });
 
-  group('quick-link cards', () {
-    Future<void> pumpQuick(WidgetTester tester, ThemeData theme) async {
-      await pumpCatalog(
-        tester,
-        Theme(
-          data: theme,
-          child: Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: RepaintBoundary(
-                key: const ValueKey('golden'),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: QuickLinkCard(
-                        icon: Icons.card_giftcard,
-                        label: 'علب الهدايا',
-                        subtitle: Strings.quickGiftsSubtitle,
-                        gradient: [theme.extension<LamsaColors>()!.accentSoft, const Color(0xFFE5628D)],
-                        iconColor: LamsaColors.light.accent,
-                        onTap: () {},
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: QuickLinkCard(
-                        icon: Icons.shopping_bag_outlined,
-                        label: Strings.allProducts,
-                        subtitle: Strings.quickAllSubtitle,
-                        gradient: [
-                          theme.extension<LamsaColors>()!.lavenderSoft,
-                          theme.extension<LamsaColors>()!.lavender,
-                        ],
-                        iconColor: const Color(0xFF6B4A9E),
-                        onTap: () {},
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        CatalogRepository(FakeCatalogApi()),
-        kit: kit,
-      );
-      await tester.pumpAndSettle();
-    }
-
-    testKit('are taller, with gradients, white circles and a corner arrow',
-        (tester) async {
-      tester.view.physicalSize = const Size(420, 400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pumpQuick(tester, AppTheme.light);
-      expect(tester.takeException(), isNull);
-      final cards = find.byType(QuickLinkCard);
-      expect(tester.getSize(cards.first).height, QuickLinkCard.height);
-      expect(QuickLinkCard.height, greaterThan(100));
-
-      final gradients = tester
-          .widgetList<Ink>(find.byType(Ink))
-          .map((i) => (i.decoration! as BoxDecoration).gradient)
-          .whereType<LinearGradient>()
-          .toList();
-      expect(gradients, hasLength(2));
-      final c = LamsaColors.light;
-      expect(gradients[0].colors, [c.accentSoft, const Color(0xFFE5628D)]);
-      expect(gradients[1].colors, [c.lavenderSoft, c.lavender]);
-      expect(c.lavenderSoft, const Color(0xFFE9DDF5));
-      expect(c.lavender, const Color(0xFF9B7BC9));
-
-      // 40px icon circle and 30px arrow circle, both white.
-      final circles = tester
-          .widgetList<Container>(find.byType(Container))
-          .where((w) => w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).shape == BoxShape.circle &&
-              (w.decoration! as BoxDecoration).color == Colors.white)
-          .toList();
-      expect(circles, hasLength(4));
-      final first = tester.getRect(find.byType(QuickLinkCard).first);
-      final badge = tester.getRect(find.byIcon(Icons.card_giftcard));
-      expect(badge.size.width, 24); // the icon is bigger than the old 20
-      expect(find.byIcon(Icons.chevron_left), findsNWidgets(2));
-      // Arrow bottom corner (RTL end = left), icon badge top-start (right).
-      final arrow = tester.getRect(find.byIcon(Icons.chevron_left).first);
-      expect(arrow.center.dx, lessThan(first.center.dx));
-      expect(arrow.center.dy, greaterThan(first.center.dy));
-      expect(badge.center.dx, greaterThan(first.center.dx));
-      expect(badge.center.dy, lessThan(first.center.dy));
-      expect(find.text(Strings.quickGiftsSubtitle), findsOneWidget);
-      expect(find.text(Strings.quickAllSubtitle), findsOneWidget);
-    });
-
-    testKit('palette carries muted lavender for dark mode', (tester) async {
-      expect(LamsaColors.dark.lavenderSoft, const Color(0xFF2E2440));
-      expect(LamsaColors.dark.lavender, const Color(0xFF5B4585));
-    });
-
-    testKit('golden: light', (tester) async {
-      tester.view.physicalSize = const Size(420, 220);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pumpQuick(tester, AppTheme.light);
-      await expectLater(find.byKey(const ValueKey('golden')),
-          matchesGoldenFile('goldens/quick_links_light.png'));
-    });
-
-    testKit('golden: dark', (tester) async {
-      tester.view.physicalSize = const Size(420, 220);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pumpQuick(tester, AppTheme.dark);
-      await expectLater(find.byKey(const ValueKey('golden')),
-          matchesGoldenFile('goldens/quick_links_dark.png'));
-    });
-  });
-
   group('product card goldens', () {
     for (final (name, w) in [('rail', 156.0), ('grid', 188.0)]) {
       testKit('golden: $name width, worst case', (tester) async {
@@ -362,18 +245,4 @@ void main() {
       });
     }
   });
-}
-
-extension on ProductCard {
-  ProductCard copyWithType(ProductType t) => ProductCard(
-        id: id,
-        slug: slug,
-        name: name,
-        type: t,
-        currency: currency,
-        price: price,
-        brand: brand,
-        category: category,
-        inStock: inStock,
-      );
 }

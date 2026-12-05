@@ -5,7 +5,6 @@ abstract final class Routes {
   static const product = '/product'; // /product/:slug
   static const search = '/search';
   static const brands = '/brands'; // /brands/:slug
-  static const categories = '/categories';
   static const newArrivals = '/new';
   static const sale = '/sale';
   static const giftBoxes = '/gifts';

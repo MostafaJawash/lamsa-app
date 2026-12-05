@@ -37,11 +37,9 @@ abstract final class Strings {
   static const serverUnreachableText =
       'أنت متصل بالإنترنت لكن الخادم لا يستجيب الآن. حاول بعد قليل.';
   static const homeTabGifts = 'علب الهدايا';
-  static const allProducts = 'جميع المنتجات';
-  static const quickGiftsSubtitle = 'هدايا مميزة لكل مناسبة';
-  static const quickAllSubtitle = 'تصفّح كل المنتجات';
+  static const allProducts = 'كل المنتجات';
   static const cardAddToCart = 'أضف إلى السلة';
-  static const cardChooseOptions = 'اختر الخيارات';
+  static const cardPickVariant = 'اختر الخيار';
   static const giftsUnavailable = 'لا توجد علب هدايا حاليًا.';
   static const emptyAllProducts = 'لا توجد منتجات حاليًا.';
   static const darkMode = 'الوضع الداكن';
@@ -406,7 +404,6 @@ abstract final class Strings {
   static const toastPasswordChanged = 'تم تغيير كلمة المرور';
 
   // Catalog: navigation and titles.
-  static const categories = 'الأقسام';
   static const newArrivals = 'جديد';
   static const sale = 'التخفيضات';
   static const searchHint = 'ابحث عن منتج أو ماركة';
@@ -419,7 +416,6 @@ abstract final class Strings {
 
   // Home.
   static const homeNewArrivals = 'وصل حديثاً';
-  static const homeByCategory = 'تسوّق حسب القسم';
   static const homeOnSale = 'عروض لفترة محدودة';
   static const homeBrands = 'الماركات';
   static const seeAll = 'عرض الكل';
@@ -480,7 +476,6 @@ abstract final class Strings {
   static const subcategories = 'الأقسام الفرعية';
   static const brandOwn = 'ماركة المتجر';
   static const brandsEmpty = 'سنضيف ماركات قريبًا';
-  static const categoriesEmpty = 'سنضيف أقسامًا قريبًا';
   static String priceFrom(String min) => 'من $min';
   static String priceTo(String max) => 'حتى $max';
   static String priceBetween(String min, String max) => '$min – $max';

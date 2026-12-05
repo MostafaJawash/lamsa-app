@@ -282,7 +282,7 @@ void main() {
       for (final route in [
         '/',
         '/search',
-        '/categories',
+        '/products',
         '/brands',
         '/cart',
         '/account',
@@ -335,7 +335,7 @@ void main() {
         expect(deps.session.state.mustChangePassword, isFalse);
 
         // Navigation works again.
-        deps.router.go('/categories');
+        deps.router.go('/products');
         await tester.pumpAndSettle();
         expect(find.byType(NavigationBar), findsOneWidget);
       },

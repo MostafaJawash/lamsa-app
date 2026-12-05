@@ -6,7 +6,6 @@ import 'package:lamsa_app/core/theme/app_theme.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
 import 'package:lamsa_app/features/catalog/data/list_filters.dart';
-import 'package:lamsa_app/features/catalog/presentation/categories_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/product_list_screen.dart';
 
 import '../catalog/catalog_fakes.dart';
@@ -117,13 +116,6 @@ void main() {
       expect(find.text(Strings.noInternetTitle), findsNothing);
       expect(find.text(Strings.serverUnreachableTitle), findsNothing);
       expect(find.text(Strings.retry), findsOneWidget);
-    });
-
-    testWidgets('categories screen shows it too', (tester) async {
-      api.errorFor = (name, _) => name == 'categories' ? _offline : null;
-      await pumpCatalog(tester, const CategoriesScreen(), repo);
-      await tester.pumpAndSettle();
-      expect(find.text(Strings.noInternetTitle), findsOneWidget);
     });
   });
 }

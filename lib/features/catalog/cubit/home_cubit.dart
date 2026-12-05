@@ -32,39 +32,38 @@ final class HomeState extends Equatable {
   const HomeState({
     this.banners = const Section.loading(),
     this.newArrivals = const Section.loading(),
-    this.categories = const Section.loading(),
     this.onSale = const Section.loading(),
+    this.gifts = const Section.loading(),
     this.brands = const Section.loading(),
   });
 
   final Section<List<HomeBanner>> banners;
   final Section<List<ProductCard>> newArrivals;
-  final Section<List<CategoryTile>> categories;
   final Section<List<ProductCard>> onSale;
+  final Section<List<ProductCard>> gifts;
   final Section<List<Brand>> brands;
 
   HomeState copyWith({
     Section<List<HomeBanner>>? banners,
     Section<List<ProductCard>>? newArrivals,
-    Section<List<CategoryTile>>? categories,
     Section<List<ProductCard>>? onSale,
+    Section<List<ProductCard>>? gifts,
     Section<List<Brand>>? brands,
   }) => HomeState(
     banners: banners ?? this.banners,
     newArrivals: newArrivals ?? this.newArrivals,
-    categories: categories ?? this.categories,
     onSale: onSale ?? this.onSale,
+    gifts: gifts ?? this.gifts,
     brands: brands ?? this.brands,
   );
 
   @override
-  List<Object?> get props => [banners, newArrivals, categories, onSale, brands];
+  List<Object?> get props => [banners, newArrivals, onSale, gifts, brands];
 
   /// Every product-bearing section failed because the backend was unreachable
   /// (the banners always have a built-in fallback, so they do not count).
   bool get allConnectionFailed => [
     newArrivals,
-    categories,
     onSale,
     brands,
   ].every((s) => s.isFailed && s.connection);
@@ -96,10 +95,6 @@ final class HomeCubit extends Cubit<HomeState> {
         (s) => state.copyWith(newArrivals: s),
       ),
       _run(
-        _repo.categoryTiles(refresh: refresh),
-        (s) => state.copyWith(categories: s),
-      ),
-      _run(
         _repo
             .products(
               const SaleScope(),
@@ -109,6 +104,17 @@ final class HomeCubit extends Cubit<HomeState> {
             )
             .then((r) => r.page.items),
         (s) => state.copyWith(onSale: s),
+      ),
+      _run(
+        _repo
+            .products(
+              const CategoryScope(giftsCategorySlug),
+              ListFilters.empty,
+              pageSize: railSize,
+              refresh: refresh,
+            )
+            .then((r) => r.page.items),
+        (s) => state.copyWith(gifts: s),
       ),
       _run(_repo.brands(refresh: refresh), (s) => state.copyWith(brands: s)),
     ]);

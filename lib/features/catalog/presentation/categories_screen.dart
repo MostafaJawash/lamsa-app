@@ -12,7 +12,6 @@ import 'package:lamsa_app/features/catalog/cubit/taxonomy_cubits.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
-import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_bits.dart';
 
 /// A centered message that still scrolls, so pull-to-refresh keeps working.
 class ScrollableMessage extends StatelessWidget {
@@ -26,85 +25,6 @@ class ScrollableMessage extends StatelessWidget {
       builder: (context, box) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [SizedBox(height: box.maxHeight, child: child)],
-      ),
-    );
-  }
-}
-
-/// Categories tab: shortcuts plus the top-level category grid.
-class CategoriesScreen extends StatelessWidget {
-  const CategoriesScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) =>
-          CategoriesCubit(context.read<CatalogRepository>())..load(),
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          titleSpacing: Spacing.pageGutter,
-          title: const SearchPill(),
-        ),
-        body: const _CategoriesBody(),
-      ),
-    );
-  }
-}
-
-class _CategoriesBody extends StatelessWidget {
-  const _CategoriesBody();
-
-  @override
-  Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () => context.read<CategoriesCubit>().load(refresh: true),
-      child: BlocBuilder<CategoriesCubit, Section<List<CategoryTile>>>(
-        builder: (context, section) {
-          if (section.isLoading) {
-            return const LoadingView(message: Strings.loading);
-          }
-          if (section.status == LoadStatus.failed) {
-            return ScrollableMessage(
-              child: section.connection
-                  ? ConnectionErrorView(
-                      onRetry: () => context.read<CategoriesCubit>().load(),
-                    )
-                  : ErrorView(
-                      message: section.error ?? Strings.errorGeneric,
-                      onRetry: () => context.read<CategoriesCubit>().load(),
-                    ),
-            );
-          }
-          final tiles = section.data!;
-          return CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              const SliverPadding(
-                padding: EdgeInsets.only(top: Spacing.md),
-                sliver: SliverToBoxAdapter(child: QuickLinks()),
-              ),
-              if (tiles.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyView(message: Strings.categoriesEmpty),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.all(Spacing.pageGutter),
-                  sliver: SliverGrid.count(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: Spacing.md,
-                    crossAxisSpacing: Spacing.md,
-                    childAspectRatio: .95,
-                    children: [
-                      for (final t in tiles) CategoryTileView(tile: t),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
       ),
     );
   }

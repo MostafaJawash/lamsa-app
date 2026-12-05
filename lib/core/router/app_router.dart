@@ -69,8 +69,11 @@ GoRouter buildRouter(SessionCubit session) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: Routes.categories,
-                builder: (_, _) => const CategoriesScreen(),
+                path: Routes.allProducts,
+                builder: (_, _) => const ProductListScreen(
+                  scope: AllProductsScope(),
+                  showCategoryStrip: true,
+                ),
               ),
             ],
           ),
@@ -134,10 +137,6 @@ GoRouter buildRouter(SessionCubit session) {
         path: Routes.giftBoxes,
         builder: (_, _) =>
             const ProductListScreen(scope: CategoryScope(giftsCategorySlug)),
-      ),
-      GoRoute(
-        path: Routes.allProducts,
-        builder: (_, _) => const ProductListScreen(scope: AllProductsScope()),
       ),
       GoRoute(
         path: Routes.sale,
