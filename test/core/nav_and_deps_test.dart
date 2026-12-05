@@ -52,6 +52,35 @@ void main() {
     }
   });
 
+  group('app bar background', () {
+    for (final (name, theme, colors) in [
+      ('light', AppTheme.light, LamsaColors.light),
+      ('dark', AppTheme.dark, LamsaColors.dark),
+    ]) {
+      test('$name: a distinct tint, off the page and off the nav bar', () {
+        final bar = theme.appBarTheme.backgroundColor;
+        expect(bar, colors.accentSoft);
+        expect(bar, isNot(colors.page));
+        expect(bar, isNot(theme.navigationBarTheme.backgroundColor));
+      });
+
+      test('$name: the title stays readable on the bar', () {
+        final bar = theme.appBarTheme.backgroundColor!;
+        final ink = theme.appBarTheme.foregroundColor!;
+        final la = bar.computeLuminance() + .05;
+        final lb = ink.computeLuminance() + .05;
+        expect(la > lb ? la / lb : lb / la, greaterThanOrEqualTo(4.5));
+      });
+    }
+
+    test('light is a light pink, dark stays dark', () {
+      expect(AppTheme.light.appBarTheme.backgroundColor!.computeLuminance(),
+          greaterThan(.7));
+      expect(AppTheme.dark.appBarTheme.backgroundColor!.computeLuminance(),
+          lessThan(.05));
+    });
+  });
+
   group('NavBounce', () {
     Widget host({required bool selected, bool reduce = false}) => MaterialApp(
           home: MediaQuery(

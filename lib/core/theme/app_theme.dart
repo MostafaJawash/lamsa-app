@@ -44,8 +44,10 @@ abstract final class AppTheme {
       // so no screen paints or repeats the pattern itself.
       scaffoldBackgroundColor: Colors.transparent,
       extensions: [c],
+      // A soft pink bar, one step off the page behind it (like the bottom
+      // nav's own surface); in dark it is the dark pink-tinted surface.
       appBarTheme: AppBarTheme(
-        backgroundColor: c.surface,
+        backgroundColor: c.accentSoft,
         foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
