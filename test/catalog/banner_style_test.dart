@@ -180,8 +180,10 @@ void main() {
       for (final i in generic) {
         expect(find.byIcon(i), findsNothing);
       }
-      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      // RTL: the next banner is on the left, so drag rightwards.
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
       await tester.pumpAndSettle();
+      expect(tester.widget<PageView>(find.byType(PageView)).controller!.page, 1);
       expect(find.byKey(const ValueKey('banner-art-newArrivals')), findsOneWidget);
       for (final i in generic) {
         expect(find.byIcon(i), findsNothing);

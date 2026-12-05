@@ -57,11 +57,11 @@ void main() {
       ('light', AppTheme.light, LamsaColors.light),
       ('dark', AppTheme.dark, LamsaColors.dark),
     ]) {
-      test('$name: a distinct tint, off the page and off the nav bar', () {
+      test('$name: exactly the bottom nav colour (surface2), off the page', () {
         final bar = theme.appBarTheme.backgroundColor;
-        expect(bar, colors.accentSoft);
+        expect(bar, colors.surface2);
+        expect(bar, theme.navigationBarTheme.backgroundColor);
         expect(bar, isNot(colors.page));
-        expect(bar, isNot(theme.navigationBarTheme.backgroundColor));
       });
 
       test('$name: the title stays readable on the bar', () {
@@ -73,7 +73,7 @@ void main() {
       });
     }
 
-    test('light is a light pink, dark stays dark', () {
+    test('light stays light, dark stays dark', () {
       expect(AppTheme.light.appBarTheme.backgroundColor!.computeLuminance(),
           greaterThan(.7));
       expect(AppTheme.dark.appBarTheme.backgroundColor!.computeLuminance(),

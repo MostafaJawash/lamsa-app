@@ -417,6 +417,8 @@ abstract final class Strings {
   // Home.
   static const homeNewArrivals = 'وصل حديثاً';
   static const homeOnSale = 'عروض لفترة محدودة';
+  static const productImagePrev = 'الصورة السابقة';
+  static const productImageNext = 'الصورة التالية';
   static const homeBestSellers = 'الأكثر مبيعًا';
   static const homeBrands = 'الماركات';
   static const seeAll = 'عرض الكل';

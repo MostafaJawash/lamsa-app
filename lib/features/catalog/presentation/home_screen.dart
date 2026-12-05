@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
+import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
 import 'package:lamsa_app/features/catalog/cubit/home_cubit.dart';
@@ -45,6 +46,9 @@ class HomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        // Home keeps the plain bar (no tint); every other screen takes the
+        // theme's nav-bar colour.
+        backgroundColor: context.lamsa.surface,
         automaticallyImplyLeading: false,
         titleSpacing: Spacing.pageGutter,
         title: const SearchPill(),

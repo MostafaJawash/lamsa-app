@@ -8,6 +8,7 @@ import 'package:lamsa_app/core/errors/api_error.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/app_theme.dart';
+import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
 import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 import 'package:lamsa_app/features/catalog/cubit/home_cubit.dart';
@@ -515,6 +516,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.count('best-sellers'), 2);
     });
+  });
+
+  group('app bar colour', () {
+    Color barColor(WidgetTester tester) => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(AppBar),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+
+    for (final (name, theme, c) in [
+      ('light', AppTheme.light, LamsaColors.light),
+      ('dark', AppTheme.dark, LamsaColors.dark),
+    ]) {
+      testWidgets('$name: home keeps the plain bar, other screens match the nav',
+          (tester) async {
+        tester.view.physicalSize = const Size(420, 3200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await pumpCatalog(
+          tester,
+          Theme(data: theme, child: const HomeScreen()),
+          repo,
+        );
+        await tester.pumpAndSettle();
+        // Home: excluded, same as before the tint.
+        expect(barColor(tester), c.surface);
+        expect(barColor(tester), isNot(c.surface2));
+
+        await pumpCatalog(
+          tester,
+          Theme(
+            data: theme,
+            child: const ProductListScreen(scope: NewScope()),
+          ),
+          repo,
+        );
+        await tester.pumpAndSettle();
+        // Any other screen: exactly the bottom nav's colour.
+        expect(barColor(tester), c.surface2);
+        expect(barColor(tester), theme.navigationBarTheme.backgroundColor);
+      });
+    }
   });
 
 }

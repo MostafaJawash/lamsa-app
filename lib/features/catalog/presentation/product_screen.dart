@@ -106,7 +106,8 @@ class _LoadedState extends State<_Loaded> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: Spacing.xxl),
+      // Room under the suggested products so the page does not end abruptly.
+      padding: const EdgeInsets.only(bottom: pageBottomSpace),
       children: [
         // Keyed by variant: switching variant restarts at its first image.
         ProductGallery(
@@ -207,8 +208,13 @@ class _LoadedState extends State<_Loaded> {
   }
 }
 
-/// Swipeable image gallery with a thumbnail strip. Medium/large renditions
-/// are chosen by on-screen size (see `ImageUrls.pick`).
+/// Space under the last section of the product page (56 px).
+const pageBottomSpace = Spacing.xxl + Spacing.xl;
+
+/// Swipeable image gallery. With several images it shows previous/next arrows
+/// (hidden at the first/last image) and a strip of round thumbnails floating
+/// over the bottom of the image. Medium/large renditions are chosen by
+/// on-screen size (see `ImageUrls.pick`).
 class ProductGallery extends StatefulWidget {
   const ProductGallery({required this.images, required this.fallback, super.key});
 
@@ -216,6 +222,11 @@ class ProductGallery extends StatefulWidget {
 
   /// Card image used when the product has no gallery images at all.
   final ImageUrls? fallback;
+
+  /// Thumbnail diameter and its gap from the image's bottom edge.
+  static const thumbSize = 40.0;
+  static const thumbInset = 12.0;
+  static const arrowSize = 40.0;
 
   @override
   State<ProductGallery> createState() => _ProductGalleryState();
@@ -231,17 +242,26 @@ class _ProductGalleryState extends State<ProductGallery> {
     super.dispose();
   }
 
+  void _go(int page) => _controller.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.lamsa;
     final urls = widget.images.isNotEmpty
         ? [for (final i in widget.images) i.urls]
         : [widget.fallback];
-    return Column(
-      children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: PageView.builder(
+    final many = urls.length > 1;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
             controller: _controller,
             itemCount: urls.length,
             onPageChanged: (p) => setState(() => _page = p),
@@ -253,37 +273,121 @@ class _ProductGalleryState extends State<ProductGallery> {
               child: CatalogImage(urls: urls[i], fit: BoxFit.contain),
             ),
           ),
-        ),
-        if (urls.length > 1)
-          SizedBox(
-            height: 64,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.pageGutter),
-              itemCount: urls.length,
-              separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
-              itemBuilder: (_, i) => GestureDetector(
-                onTap: () => _controller.animateToPage(
-                  i,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOut,
+          if (many) ...[
+            // "Forward" points the same way as everywhere else in this RTL
+            // app: left. So the end-side arrow is "next" and the start-side
+            // one is "previous". Each is hidden where there is nothing to go to.
+            if (_page > 0)
+              PositionedDirectional(
+                start: Spacing.sm,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _ArrowButton(
+                    key: const ValueKey('gallery-prev'),
+                    tooltip: Strings.productImagePrev,
+                    icon: rtl ? Icons.chevron_right : Icons.chevron_left,
+                    onPressed: () => _go(_page - 1),
+                  ),
                 ),
-                child: Container(
-                  width: 56,
+              ),
+            if (_page < urls.length - 1)
+              PositionedDirectional(
+                end: Spacing.sm,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _ArrowButton(
+                    key: const ValueKey('gallery-next'),
+                    tooltip: Strings.productImageNext,
+                    icon: rtl ? Icons.chevron_left : Icons.chevron_right,
+                    onPressed: () => _go(_page + 1),
+                  ),
+                ),
+              ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  bottom: ProductGallery.thumbInset,
+                  left: Spacing.lg,
+                  right: Spacing.lg,
+                ),
+                child: DecoratedBox(
+                  key: const ValueKey('gallery-thumbs'),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Radii.md),
-                    border: Border.all(
-                      color: i == _page ? c.accent : c.line,
-                      width: i == _page ? 2 : 1,
+                    color: c.surface.withValues(alpha: .72),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: SizedBox(
+                      height: ProductGallery.thumbSize,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        scrollDirection: Axis.horizontal,
+                        itemCount: urls.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(width: Spacing.sm),
+                        itemBuilder: (_, i) => GestureDetector(
+                          key: ValueKey('thumb-$i'),
+                          onTap: () => _go(i),
+                          child: Container(
+                            width: ProductGallery.thumbSize,
+                            height: ProductGallery.thumbSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: i == _page ? c.accent : c.surface,
+                                width: i == _page ? 2 : 1.5,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: CatalogImage(urls: urls[i]),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: CatalogImage(urls: urls[i]),
                 ),
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ArrowButton extends StatelessWidget {
+  const _ArrowButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamsa;
+    return Material(
+      color: c.surface.withValues(alpha: .85),
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, color: c.ink),
+        constraints: const BoxConstraints.tightFor(
+          width: ProductGallery.arrowSize,
+          height: ProductGallery.arrowSize,
+        ),
+        padding: EdgeInsets.zero,
+      ),
     );
   }
 }
