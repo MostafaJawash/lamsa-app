@@ -14,6 +14,7 @@ import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/storage/token_storage.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/app_theme.dart';
+import 'package:lamsa_app/core/theme/page_backdrop.dart';
 import 'package:lamsa_app/core/theme/theme_cubit.dart';
 import 'package:lamsa_app/core/widgets/app_messenger.dart';
 import 'package:lamsa_app/features/account/data/addresses_api.dart';
@@ -253,17 +254,23 @@ class LamsaApp extends StatelessWidget {
             supportedLocales: const [Locale('ar')],
             builder: (context, child) => Directionality(
               textDirection: TextDirection.rtl,
-              // A push that arrives in the foreground is drawn as a banner; when
-              // the app comes back, the badge and the token are refreshed.
-              child: ForegroundPushOverlay(
-                coordinator: deps.coordinator,
-                child: ResumeWatcher(
-                  onResume: () {
-                    if (!deps.session.state.isAuthenticated) return;
-                    deps.unread.refresh().ignore();
-                    deps.push.registerForUser().ignore();
-                  },
-                  child: child ?? const SizedBox.shrink(),
+              // The scattered background, once for every screen (scaffolds
+              // are transparent).
+              child: AppBackdrop(
+                router: deps.router,
+                // A push that arrives in the foreground is drawn as a banner;
+                // when the app comes back, the badge and the token are
+                // refreshed.
+                child: ForegroundPushOverlay(
+                  coordinator: deps.coordinator,
+                  child: ResumeWatcher(
+                    onResume: () {
+                      if (!deps.session.state.isAuthenticated) return;
+                      deps.unread.refresh().ignore();
+                      deps.push.registerForUser().ignore();
+                    },
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

@@ -19,9 +19,15 @@ import 'package:lamsa_app/features/catalog/presentation/widgets/variant_sheet.da
 ///   are several. Closing the sheet without adding does nothing.
 /// Success and failure use the same toasts as the product page's buy bar.
 class AddToCartButton extends StatefulWidget {
-  const AddToCartButton({required this.product, super.key});
+  const AddToCartButton({required this.product, this.size = standardSize, super.key});
 
   final ProductCard product;
+
+  /// Diameter. [compactSize] is used by the compact gifts-rail card.
+  final double size;
+
+  static const standardSize = 36.0;
+  static const compactSize = 30.0;
 
   @override
   State<AddToCartButton> createState() => _AddToCartButtonState();
@@ -109,19 +115,23 @@ class _AddToCartButtonState extends State<AddToCartButton> {
           customBorder: const CircleBorder(),
           onTap: _busy ? null : _onTap,
           child: SizedBox(
-            width: 36,
-            height: 36,
+            width: widget.size,
+            height: widget.size,
             child: Center(
               child: _busy
                   ? SizedBox(
-                      width: 16,
-                      height: 16,
+                      width: widget.size * .44,
+                      height: widget.size * .44,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: c.accentInk,
                       ),
                     )
-                  : Icon(Icons.add_shopping_cart, size: 20, color: c.accentInk),
+                  : Icon(
+                      Icons.add_shopping_cart,
+                      size: widget.size * .55,
+                      color: c.accentInk,
+                    ),
             ),
           ),
         ),

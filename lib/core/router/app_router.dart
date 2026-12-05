@@ -89,10 +89,7 @@ GoRouter buildRouter(SessionCubit session) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: Routes.cart,
-                builder: (_, _) => const CartScreen(),
-              ),
+              GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -201,8 +198,8 @@ GoRouter buildRouter(SessionCubit session) {
         path: '${Routes.orders}/:id',
         redirect: (_, state) =>
             int.tryParse(state.pathParameters['id'] ?? '') == null
-                ? Routes.orders
-                : null,
+            ? Routes.orders
+            : null,
         builder: (_, state) => OrderDetailScreen(
           key: ValueKey(state.uri),
           orderId: int.parse(state.pathParameters['id']!),

@@ -63,15 +63,21 @@ class ProductRail extends StatelessWidget {
   static const height = 268.0; // 156 wide: image 139 + text block 128
 
   static const compactCardWidth = 124.0;
-  static final compactHeight = ProductCardView.extentFor(
+  static final compactHeight = compactHeightFor(TextScaler.noScaling);
+
+  /// The compact rail's height at the user's text scale.
+  static double compactHeightFor(TextScaler scaler) => ProductCardView.extentFor(
     compactCardWidth,
     compact: true,
-  ).ceilToDouble(); // image 111 + text block 108
+    textScaler: scaler,
+  ).ceilToDouble();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: compact ? compactHeight : height,
+      height: compact
+          ? compactHeightFor(MediaQuery.textScalerOf(context))
+          : height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: Spacing.pageGutter),
@@ -99,7 +105,9 @@ class RailSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: compact ? ProductRail.compactHeight : ProductRail.height,
+      height: compact
+          ? ProductRail.compactHeightFor(MediaQuery.textScalerOf(context))
+          : ProductRail.height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),

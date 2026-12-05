@@ -46,7 +46,13 @@ abstract final class Routes {
   /// are gated inline by `SessionGate` (a "log in to continue" prompt inside
   /// the tab, keeping the bottom bar), which suits the shell better than a
   /// full-screen redirect.
-  static const protectedPrefixes = [orders, notifications, notificationSettings, checkout, addresses];
+  static const protectedPrefixes = [
+    orders,
+    notifications,
+    notificationSettings,
+    checkout,
+    addresses,
+  ];
 
   /// `path` plus a `?from=` return path (omitted when it is just home).
   static String withFrom(String path, String? from) {

@@ -5,12 +5,17 @@ import 'package:lamsa_app/core/platform/external_links.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
+import 'package:lamsa_app/core/widgets/scatter_decor.dart';
 import 'package:lamsa_app/features/catalog/data/banner_link.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/banner_art.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/banner_decor.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 
-const _saleTone = Color(0xFFB8174E);
-const _newTone = Color(0xFF2D1B2E);
+const _saleTone = Color(0xFFC2185B); // rose; the gradient adds coral and berry
+const _newTone = Color(
+  0xFF4A2545,
+); // plum; the gradient adds berry and deep violet
 
 String _ctaLabel(BannerCta cta) => switch (cta) {
   BannerCta.sale => Strings.bannerCtaSale,
@@ -25,7 +30,7 @@ class _BannerTile extends StatelessWidget {
     this.subtitle,
     this.cta,
     this.image,
-    this.icon,
+    this.art = BannerArt.gift,
     this.onTap,
   });
 
@@ -35,7 +40,7 @@ class _BannerTile extends StatelessWidget {
   final ImageUrls? image;
 
   /// Drawn in place of an image (the built-in fallback banners).
-  final IconData? icon;
+  final BannerArt art;
   final Color background;
   final VoidCallback? onTap;
 
@@ -44,84 +49,106 @@ class _BannerTile extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-      child: Material(
-        color: background,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(Radii.xl),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(Spacing.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.titleLarge!.copyWith(color: Colors.white),
-                      ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.bodySmall!.copyWith(
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
-                      if (cta != null) ...[
-                        const SizedBox(height: Spacing.sm),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Spacing.md,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            cta!,
-                            style: theme.labelMedium!.copyWith(
-                              color: background,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+        child: DecoratedBox(
+          key: const ValueKey('banner-gradient'),
+          decoration: BoxDecoration(gradient: bannerGradient(background)),
+          child: Stack(
+            children: [
+              // Faint white petals, hearts and leaves inside the tile.
+              const Positioned.fill(
+                child: ScatterDecor(
+                  key: ValueKey('banner-tile-decor'),
+                  color: Colors.white,
+                  opacity: .10,
+                  seed: 11,
+                  cell: 46,
                 ),
-                const SizedBox(width: Spacing.md),
-                SizedBox(
-                  width: 110,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(Radii.lg),
-                    child: icon != null
-                        ? Center(
-                            child: Icon(icon, size: 64, color: Colors.white54),
-                          )
-                        : CatalogImage(
-                            urls: image,
-                            fit: BoxFit.contain,
-                            fallback: const Center(
-                              child: Icon(
-                                Icons.spa_outlined,
-                                size: 56,
-                                color: Colors.white54,
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Spacing.md),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.titleLarge!.copyWith(
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
+                              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  subtitle!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.bodySmall!.copyWith(
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                              if (cta != null) ...[
+                                const SizedBox(height: Spacing.sm),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Spacing.md,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    cta!,
+                                    style: theme.labelMedium!.copyWith(
+                                      color: background,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
+                        ),
+                        const SizedBox(width: Spacing.md),
+                        SizedBox(
+                          width: 110,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Radii.lg),
+                            // A real banner image always wins; the drawn
+                            // illustration is only for banners without one
+                            // (or whose image cannot load).
+                            child: image != null
+                                ? CatalogImage(
+                                    urls: image,
+                                    fit: BoxFit.contain,
+                                    fallback: BannerIllustration(
+                                      key: ValueKey('banner-art-${art.name}'),
+                                      art: art,
+                                    ),
+                                  )
+                                : BannerIllustration(
+                                    key: ValueKey('banner-art-${art.name}'),
+                                    art: art,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -162,7 +189,7 @@ class _BannersCarouselState extends State<BannersCarousel> {
           subtitle: Strings.bannerSaleSubtitle,
           cta: Strings.bannerCtaSale,
           background: _saleTone,
-          icon: Icons.local_offer_outlined,
+          art: BannerArt.sale,
           onTap: () => context.push(Routes.sale),
         ),
         _BannerTile(
@@ -170,7 +197,7 @@ class _BannersCarouselState extends State<BannersCarousel> {
           subtitle: Strings.bannerNewSubtitle,
           cta: Strings.bannerCtaNew,
           background: _newTone,
-          icon: Icons.auto_awesome_outlined,
+          art: BannerArt.newArrivals,
           onTap: () => context.push(Routes.newArrivals),
         ),
       ];
@@ -184,6 +211,7 @@ class _BannersCarouselState extends State<BannersCarousel> {
             title: b.title,
             subtitle: b.subtitle,
             image: b.image,
+            art: BannerArt.forCta(bannerCta(b.link)),
             cta: route == null && url == null
                 ? null
                 : _ctaLabel(bannerCta(b.link)),
@@ -201,7 +229,12 @@ class _BannersCarouselState extends State<BannersCarousel> {
   @override
   Widget build(BuildContext context) {
     final tiles = _tiles(context);
+    return _carousel(context, tiles);
+  }
+
+  Widget _carousel(BuildContext context, List<Widget> tiles) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           height: BannersCarousel.height,

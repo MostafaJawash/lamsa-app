@@ -39,10 +39,10 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       textTheme: textTheme,
-      // Light mode sits on the lightest token (white); dark keeps its own bg.
-      scaffoldBackgroundColor: brightness == Brightness.light
-          ? c.surface
-          : c.bg,
+      // Scaffolds are transparent: the app's one [AppBackdrop] (the solid
+      // `page` colour plus the scattered pattern) shows through every screen,
+      // so no screen paints or repeats the pattern itself.
+      scaffoldBackgroundColor: Colors.transparent,
       extensions: [c],
       appBarTheme: AppBarTheme(
         backgroundColor: c.surface,
@@ -67,8 +67,9 @@ abstract final class AppTheme {
         backgroundColor: c.surface2,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor:
-            brightness == Brightness.light ? c.surface : c.accentSoft,
+        indicatorColor: brightness == Brightness.light
+            ? c.surface
+            : c.accentSoft,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected) ? c.accent : c.muted,

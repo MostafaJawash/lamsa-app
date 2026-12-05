@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
 import 'package:lamsa_app/core/strings.dart';
@@ -109,13 +111,36 @@ class ProductCardView extends StatelessWidget {
   /// name, price, swatches), with a little slack.
   static const textBlock = 128.0;
 
-  /// Text block of the [compact] card (smaller type, same worst case:
-  /// brand, two-line name, price, swatches).
-  static const compactTextBlock = 108.0;
+  /// Text block of the [compact] card at 1x text (smaller type, same worst
+  /// case: brand, two-line name, price + swatches beside the cart button).
+  /// Measured: the worst case needs 92 px, plus 2 px of slack.
+  static const compactTextBlock = 94.0;
+
+  /// Part of the compact block that does not scale with text (padding, the
+  /// cart button row, gaps); the rest, [compactTextBlock] minus this, is text.
+  static const _compactFixed = 42.0;
 
   /// Height of a card that is [width] wide.
-  static double extentFor(double width, {bool compact = false}) =>
-      width / imageAspect + (compact ? compactTextBlock : textBlock);
+  ///
+  /// The [compact] card's text block grows with the user's [textScaler] (never
+  /// below 1x), so a larger system font cannot overflow it. The standard card
+  /// keeps its fixed block.
+  static double extentFor(
+    double width, {
+    bool compact = false,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final block = compact
+        ? _compactFixed +
+              (compactTextBlock - _compactFixed) *
+                  math.max(1.0, textScaler.scale(1))
+        : textBlock;
+    return width / imageAspect + block;
+  }
+
+  /// How far the price of a swatch-less card is raised above the bottom of
+  /// the cart button's row.
+  static double priceLift(bool compact) => compact ? 5 : 6;
 
   /// A smaller card for dense rails (the home gifts rail). The shared card
   /// everywhere else keeps its default size.
@@ -170,63 +195,98 @@ class ProductCardView extends StatelessWidget {
                         slug: product.slug,
                       ),
                     ),
-                    if (!soldOut)
-                      PositionedDirectional(
-                        bottom: Spacing.sm,
-                        end: Spacing.sm,
-                        child: AddToCartButton(product: product),
-                      ),
                   ],
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.all(compact ? 6 : Spacing.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (product.brand != null)
-                      Text(
-                        product.brand!.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.labelSmall!.copyWith(color: c.muted),
-                      ),
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: (compact ? theme.bodySmall! : theme.bodyMedium!)
-                          .copyWith(fontWeight: FontWeight.w600, height: 1.35),
-                    ),
-                    SizedBox(height: compact ? 2 : 4),
-                    // One line always: a long sale price scales down rather
-                    // than wrapping and pushing the card past its height.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: PriceText(
-                        price: product.price,
-                        compareAt: product.compareAtPrice,
-                        currency: product.currency,
-                      ),
-                    ),
-                    if (product.swatches.isNotEmpty) ...[
-                      SizedBox(height: compact ? 4 : 6),
-                      Semantics(
-                        label: Strings.cardColors,
-                        child: Wrap(
-                          spacing: 4,
-                          children: [
-                            for (final s in product.swatches)
-                              Tooltip(
-                                message: s.name,
-                                child: _Dot(hexColor(s.hex), size: 12),
-                              ),
-                          ],
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.all(compact ? 6 : Spacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (product.brand != null)
+                        Text(
+                          product.brand!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.labelSmall!.copyWith(color: c.muted),
                         ),
+                      Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: (compact ? theme.bodySmall! : theme.bodyMedium!)
+                            .copyWith(fontWeight: FontWeight.w600, height: 1.35),
+                      ),
+                      // Any slack sits here, between the name and the price,
+                      // never under the price.
+                      const Spacer(),
+                      // Price (and swatches) at the start, the cart button at
+                      // the end, both pinned to the card's bottom edge.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // One line always: a long sale price scales
+                                // down rather than wrapping and pushing the
+                                // card past its height.
+                                Padding(
+                                  // Lifted a little so the price is not level
+                                  // with the cart button. With swatches the
+                                  // price already sits above them, so only
+                                  // swatch-less cards are lifted (this also
+                                  // keeps the worst-case height unchanged).
+                                  padding: EdgeInsets.only(
+                                    bottom: product.swatches.isEmpty
+                                        ? priceLift(compact)
+                                        : 0,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: PriceText(
+                                      price: product.price,
+                                      compareAt: product.compareAtPrice,
+                                      currency: product.currency,
+                                    ),
+                                  ),
+                                ),
+                                if (product.swatches.isNotEmpty) ...[
+                                  SizedBox(height: compact ? 4 : 6),
+                                  Semantics(
+                                    label: Strings.cardColors,
+                                    child: Wrap(
+                                      spacing: 4,
+                                      children: [
+                                        for (final s in product.swatches)
+                                          Tooltip(
+                                            message: s.name,
+                                            child: _Dot(hexColor(s.hex), size: 12),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (!soldOut) ...[
+                            const SizedBox(width: Spacing.xs),
+                            AddToCartButton(
+                              product: product,
+                              size: compact
+                                  ? AddToCartButton.compactSize
+                                  : AddToCartButton.standardSize,
+                            ),
+                          ],
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],

@@ -17,6 +17,10 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     required this.ok,
     required this.warn,
     required this.danger,
+    required this.page,
+    required this.decor,
+    required this.decorOpacity,
+    required this.decorQuietOpacity,
   });
 
   final Color bg;
@@ -33,6 +37,15 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
   final Color warn;
   final Color danger;
 
+  /// The solid colour under every page (what the scaffold used to paint).
+  final Color page;
+
+  /// The scattered background pattern: colour, and its opacity on normal and
+  /// on text-heavy ("quiet") screens. Tuned per theme.
+  final Color decor;
+  final double decorOpacity;
+  final double decorQuietOpacity;
+
   static const light = LamsaColors(
     bg: Color(0xFFF7F0F2),
     surface: Color(0xFFFFFFFF),
@@ -47,6 +60,10 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     ok: Color(0xFF2F7D5B),
     warn: Color(0xFFB7791F),
     danger: Color(0xFFB42318),
+    page: Color(0xFFFFFFFF),
+    decor: Color(0xFFC2185B),
+    decorOpacity: .05,
+    decorQuietOpacity: .03,
   );
 
   static const dark = LamsaColors(
@@ -63,6 +80,10 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     ok: Color(0xFF5CC08F),
     warn: Color(0xFFE3A84A),
     danger: Color(0xFFF2735F),
+    page: Color(0xFF161015),
+    decor: Color(0xFFF48FB1),
+    decorOpacity: .06,
+    decorQuietOpacity: .035,
   );
 
   @override
@@ -80,6 +101,10 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
     Color? ok,
     Color? warn,
     Color? danger,
+    Color? page,
+    Color? decor,
+    double? decorOpacity,
+    double? decorQuietOpacity,
   }) {
     return LamsaColors(
       bg: bg ?? this.bg,
@@ -95,6 +120,10 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
       ok: ok ?? this.ok,
       warn: warn ?? this.warn,
       danger: danger ?? this.danger,
+      page: page ?? this.page,
+      decor: decor ?? this.decor,
+      decorOpacity: decorOpacity ?? this.decorOpacity,
+      decorQuietOpacity: decorQuietOpacity ?? this.decorQuietOpacity,
     );
   }
 
@@ -116,6 +145,11 @@ final class LamsaColors extends ThemeExtension<LamsaColors> {
       ok: l(ok, other.ok),
       warn: l(warn, other.warn),
       danger: l(danger, other.danger),
+      page: l(page, other.page),
+      decor: l(decor, other.decor),
+      decorOpacity: decorOpacity + (other.decorOpacity - decorOpacity) * t,
+      decorQuietOpacity:
+          decorQuietOpacity + (other.decorQuietOpacity - decorQuietOpacity) * t,
     );
   }
 }
