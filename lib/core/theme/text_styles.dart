@@ -1,19 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Body: IBM Plex Sans Arabic. Headings: Reem Kufi (variable font, 600/700).
-abstract final class LamsaFonts {
-  static const body = 'IBMPlexSansArabic';
-  static const display = 'ReemKufi';
-}
+/// No custom fonts: every style uses each device's own system default font.
 
 abstract final class LamsaText {
   static const double _bodyHeight = 1.6;
 
   static TextStyle display(double size, {double weight = 700}) => TextStyle(
-        fontFamily: LamsaFonts.display,
         fontSize: size,
         fontWeight: weight >= 700 ? FontWeight.w700 : FontWeight.w600,
-        fontVariations: [FontVariation('wght', weight)],
         height: 1.3,
       );
 
@@ -22,7 +16,6 @@ abstract final class LamsaText {
     FontWeight weight = FontWeight.w400,
   }) =>
       TextStyle(
-        fontFamily: LamsaFonts.body,
         fontSize: size,
         fontWeight: weight,
         height: _bodyHeight,

@@ -13,6 +13,7 @@ import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 import 'package:lamsa_app/features/auth/data/models/google_auth_result.dart';
 import 'package:lamsa_app/features/auth/presentation/auth_screens.dart';
 import 'package:lamsa_app/features/cart/presentation/cart_screen.dart';
+import 'package:lamsa_app/features/catalog/cubit/home_cubit.dart';
 import 'package:lamsa_app/features/catalog/data/list_filters.dart';
 import 'package:lamsa_app/features/catalog/presentation/categories_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/home_screen.dart';
@@ -128,6 +129,15 @@ GoRouter buildRouter(SessionCubit session) {
       GoRoute(
         path: Routes.newArrivals,
         builder: (_, _) => const ProductListScreen(scope: NewScope()),
+      ),
+      GoRoute(
+        path: Routes.giftBoxes,
+        builder: (_, _) =>
+            const ProductListScreen(scope: CategoryScope(giftsCategorySlug)),
+      ),
+      GoRoute(
+        path: Routes.allProducts,
+        builder: (_, _) => const ProductListScreen(scope: AllProductsScope()),
       ),
       GoRoute(
         path: Routes.sale,

@@ -149,7 +149,7 @@ class _CartIcon extends StatelessWidget {
       selector: (s) => s.count,
       builder: (context, count) => _CountBadge(
         count: count,
-        child: Icon(selected ? Icons.shopping_bag : Icons.shopping_bag_outlined),
+        child: Icon(selected ? Icons.shopping_cart : Icons.shopping_cart_outlined),
       ),
     );
   }

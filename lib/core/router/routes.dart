@@ -8,6 +8,8 @@ abstract final class Routes {
   static const categories = '/categories';
   static const newArrivals = '/new';
   static const sale = '/sale';
+  static const giftBoxes = '/gifts';
+  static const allProducts = '/products';
 
   static String productPath(String slug) =>
       '$product/${Uri.encodeComponent(slug)}';

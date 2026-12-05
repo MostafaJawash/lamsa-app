@@ -4,19 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
-import 'package:lamsa_app/core/theme/theme_cubit.dart';
+import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
 import 'package:lamsa_app/features/catalog/cubit/home_cubit.dart';
 import 'package:lamsa_app/features/catalog/cubit/load_status.dart';
-import 'package:lamsa_app/features/catalog/cubit/product_list_cubit.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
-import 'package:lamsa_app/features/catalog/data/list_filters.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/banners_carousel.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_bits.dart';
-import 'package:lamsa_app/features/catalog/presentation/widgets/product_list_body.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/sections.dart';
+import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -39,109 +37,138 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Home: a top tab bar (not the bottom nav) with three independent tabs —
-/// the classic home, the gift-boxes category and every product. Each tab owns
-/// its cubit, created when the tab is first shown, so one failing never
-/// affects the others.
+/// Home: the search bar with the notifications bell, then banners, two
+/// always-visible quick links (gift boxes, all products) and the rails.
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          titleSpacing: Spacing.pageGutter,
-          title: const SearchPill(),
-          actions: [
-            BlocBuilder<ThemeCubit, ThemeMode>(
-              builder: (context, mode) => IconButton(
-                tooltip: Strings.darkMode,
-                icon: Icon(
-                  mode == ThemeMode.dark
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                ),
-                onPressed: () =>
-                    context.read<ThemeCubit>().setDark(mode != ThemeMode.dark),
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: Spacing.pageGutter,
+        title: const SearchPill(),
+        actions: const [_NotificationsBell()],
+      ),
+      body: const _MainTab(),
+    );
+  }
+}
+
+/// The bell: opens the inbox, with the unread count in the same `Badge` the
+/// bottom nav uses (hidden at 0, "99+" above 99).
+class _NotificationsBell extends StatelessWidget {
+  const _NotificationsBell();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<UnreadCubit, int>(
+      builder: (context, count) => IconButton(
+        tooltip: Strings.notifications,
+        icon: Badge(
+          isLabelVisible: count > 0,
+          label: Text(count > 99 ? Strings.badgeOverflow : '$count'),
+          child: const Icon(Icons.notifications_none),
+        ),
+        onPressed: () => context.push(Routes.notifications),
+      ),
+    );
+  }
+}
+
+/// Two static entry points under the hero: gift boxes and all products.
+class _QuickLinks extends StatelessWidget {
+  const _QuickLinks();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lamsa;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.pageGutter,
+        Spacing.md,
+        Spacing.pageGutter,
+        0,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: BlocBuilder<GiftsLabelCubit, String?>(
+              builder: (context, name) => QuickLinkCard(
+                key: const ValueKey('quick-gifts'),
+                icon: Icons.card_giftcard,
+                label: name ?? Strings.homeTabGifts,
+                background: c.accentSoft,
+                foreground: c.accent,
+                onTap: () => context.push(Routes.giftBoxes),
               ),
             ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              const Tab(text: Strings.homeTabMain),
-              BlocBuilder<GiftsLabelCubit, String?>(
-                builder: (context, name) =>
-                    Tab(text: name ?? Strings.homeTabGifts),
+          ),
+          const SizedBox(width: Spacing.md),
+          Expanded(
+            child: QuickLinkCard(
+              key: const ValueKey('quick-all'),
+              icon: Icons.shopping_bag_outlined,
+              label: Strings.allProducts,
+              background: c.gold.withValues(alpha: .18),
+              foreground: c.gold,
+              onTap: () => context.push(Routes.allProducts),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small tinted card: icon, label and a forward chevron.
+class QuickLinkCard extends StatelessWidget {
+  const QuickLinkCard({
+    required this.icon,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(Radii.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Spacing.md,
+            vertical: Spacing.md,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: foreground),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ),
-              const Tab(text: Strings.homeTabAll),
+              Icon(Icons.chevron_left, size: 18, color: foreground),
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            _KeepAlive(child: _MainTab()),
-            _KeepAlive(child: _GiftsTab()),
-            _KeepAlive(child: _AllProductsTab()),
-          ],
-        ),
       ),
-    );
-  }
-}
-
-class _KeepAlive extends StatefulWidget {
-  const _KeepAlive({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_KeepAlive> createState() => _KeepAliveState();
-}
-
-class _KeepAliveState extends State<_KeepAlive>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
-  }
-}
-
-class _GiftsTab extends StatelessWidget {
-  const _GiftsTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => ProductListCubit(
-        context.read<CatalogRepository>(),
-        const CategoryScope(giftsCategorySlug),
-      )..load(),
-      child: const ProductListBody(
-        emptyMessage: Strings.giftsUnavailable,
-        notFoundMessage: Strings.giftsUnavailable,
-      ),
-    );
-  }
-}
-
-class _AllProductsTab extends StatelessWidget {
-  const _AllProductsTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => ProductListCubit(
-        context.read<CatalogRepository>(),
-        const AllProductsScope(),
-      )..load(),
-      child: const ProductListBody(emptyMessage: Strings.emptyAllProducts),
     );
   }
 }
@@ -178,6 +205,7 @@ class _MainTab extends StatelessWidget {
             ),
             children: [
               _Banners(state.banners),
+              const _QuickLinks(),
               _NewRail(state.newArrivals),
               _Categories(state.categories),
               _SaleRail(state.onSale),

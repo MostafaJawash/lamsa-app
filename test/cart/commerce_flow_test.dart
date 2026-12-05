@@ -41,6 +41,10 @@ Finder navTab(String label) => find.descendant(
     );
 
 /// The numeric label of a tab's badge, if any.
+/// Badges of the bottom bar only (home also carries a bell badge).
+Finder navBadges() =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.byType(Badge));
+
 Finder badge(String tabLabel, String text) => find.descendant(
       of: find.ancestor(of: find.text(tabLabel), matching: find.byType(NavigationDestination)),
       matching: find.text(text),
@@ -83,9 +87,9 @@ void main() {
     testKit('the cart and favorites badges follow guest changes', (tester) async {
       await launch(tester);
       // Cart, favorites and the account tab (unread notifications).
-      expect(find.byType(Badge), findsNWidgets(3));
+      expect(navBadges(), findsNWidgets(3));
       expect(
-        tester.widgetList<Badge>(find.byType(Badge)).every((b) => !b.isLabelVisible),
+        tester.widgetList<Badge>(navBadges()).every((b) => !b.isLabelVisible),
         isTrue,
       );
 
@@ -100,7 +104,7 @@ void main() {
       await kit.favorites.toggle(1);
       await tester.pumpAndSettle();
       expect(
-        tester.widgetList<Badge>(find.byType(Badge)).every((b) => !b.isLabelVisible),
+        tester.widgetList<Badge>(navBadges()).every((b) => !b.isLabelVisible),
         isTrue,
       );
     });

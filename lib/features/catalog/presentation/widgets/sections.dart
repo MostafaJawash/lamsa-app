@@ -28,7 +28,18 @@ class SectionHeader extends StatelessWidget {
         children: [
           Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
           if (onMore != null && moreLabel != null)
-            TextButton(onPressed: onMore, child: Text(moreLabel!)),
+            TextButton(
+              onPressed: onMore,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(moreLabel!),
+                  const SizedBox(width: Spacing.xs),
+                  // Forward in this RTL app, like the account menu rows.
+                  const Icon(Icons.chevron_left, size: 18),
+                ],
+              ),
+            ),
         ],
       ),
     );

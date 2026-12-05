@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/theme/app_theme.dart';
 import 'package:lamsa_app/core/theme/theme_cubit.dart';
 import 'package:lamsa_app/core/widgets/app_messenger.dart';
@@ -12,8 +13,10 @@ import 'package:lamsa_app/features/catalog/data/list_filters.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/favorites/cubit/favorites_cubit.dart';
 import 'package:lamsa_app/features/favorites/presentation/favorites_screen.dart';
+import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
 
 import '../cart/cart_fakes.dart';
+import '../notifications/notification_fakes.dart';
 
 ProductCard card(
   int id, {
@@ -145,8 +148,13 @@ Future<void> pumpCatalog(
   Widget child,
   CatalogRepository repo, {
   CommerceTestKit? kit,
+  UnreadCubit? unread,
 }) async {
   final k = kit ?? CommerceTestKit(shop: FakeShop([]));
+  final theUnread = unread ?? UnreadCubit(FakeNotificationsApi(), k.session);
+  addTearDown(() {
+    if (unread == null) theUnread.close();
+  });
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -159,6 +167,7 @@ Future<void> pumpCatalog(
           BlocProvider<CartCubit>.value(value: k.cart),
           BlocProvider<FavoritesCubit>.value(value: k.favorites),
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<UnreadCubit>.value(value: theUnread),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -171,4 +180,39 @@ Future<void> pumpCatalog(
       ),
     ),
   );
+}
+
+/// Like [pumpCatalog] but over a real router, to assert navigation.
+Future<void> pumpCatalogRouter(
+  WidgetTester tester,
+  GoRouter router,
+  CatalogRepository repo,
+) async {
+  final k = CommerceTestKit(shop: FakeShop([]));
+  final unread = UnreadCubit(FakeNotificationsApi(), k.session);
+  addTearDown(unread.close);
+  await tester.pumpWidget(
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<CatalogRepository>.value(value: repo),
+        RepositoryProvider<FavoritesDeps>.value(value: k.favoritesDeps),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<SessionCubit>.value(value: k.session),
+          BlocProvider<CartCubit>.value(value: k.cart),
+          BlocProvider<FavoritesCubit>.value(value: k.favorites),
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<UnreadCubit>.value(value: unread),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          scaffoldMessengerKey: rootMessengerKey,
+          locale: const Locale('ar'),
+          routerConfig: router,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

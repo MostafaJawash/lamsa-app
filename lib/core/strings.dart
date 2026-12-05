@@ -36,9 +36,8 @@ abstract final class Strings {
   static const serverUnreachableTitle = 'تعذّر الوصول إلى المتجر';
   static const serverUnreachableText =
       'أنت متصل بالإنترنت لكن الخادم لا يستجيب الآن. حاول بعد قليل.';
-  static const homeTabMain = 'الرئيسية';
   static const homeTabGifts = 'علب الهدايا';
-  static const homeTabAll = 'كل المنتجات';
+  static const allProducts = 'جميع المنتجات';
   static const giftsUnavailable = 'لا توجد علب هدايا حاليًا.';
   static const emptyAllProducts = 'لا توجد منتجات حاليًا.';
   static const darkMode = 'الوضع الداكن';
@@ -415,7 +414,7 @@ abstract final class Strings {
   static String searchResultsFor(String q) => 'نتائج «$q»';
 
   // Home.
-  static const homeNewArrivals = 'وصل حديثًا';
+  static const homeNewArrivals = 'وصل حديثاً';
   static const homeByCategory = 'تسوّق حسب القسم';
   static const homeOnSale = 'عروض لفترة محدودة';
   static const homeBrands = 'الماركات';
@@ -426,7 +425,7 @@ abstract final class Strings {
   static const sectionFailed = 'تعذّر عرض هذا القسم حاليًا.';
   static const bannerSaleTitle = 'تخفيضات الموسم';
   static const bannerSaleSubtitle = 'خصومات تصل إلى ٣٠٪ على مكياج وعطور مختارة';
-  static const bannerNewTitle = 'وصل حديثًا';
+  static const bannerNewTitle = 'وصل حديثاً';
   static const bannerNewSubtitle = 'منتجات جديدة كل أسبوع';
   static const bannerCtaSale = 'تسوّق العروض';
   static const bannerCtaNew = 'تصفّح الجديد';

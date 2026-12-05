@@ -51,7 +51,7 @@ class _BannerTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(Spacing.lg),
+            padding: const EdgeInsets.all(Spacing.md),
             child: Row(
               children: [
                 Expanded(
@@ -77,7 +77,7 @@ class _BannerTile extends StatelessWidget {
                         ),
                       ],
                       if (cta != null) ...[
-                        const SizedBox(height: Spacing.md),
+                        const SizedBox(height: Spacing.sm),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: Spacing.md,
@@ -137,7 +137,7 @@ class BannersCarousel extends StatefulWidget {
   /// `null` or empty: show the built-in fallback pair.
   final List<HomeBanner>? banners;
 
-  static const height = 168.0;
+  static const height = 156.0;
 
   @override
   State<BannersCarousel> createState() => _BannersCarouselState();

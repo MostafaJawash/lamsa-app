@@ -19,6 +19,7 @@ class ProductListScreen extends StatelessWidget {
   String? get _fixedTitle => switch (scope) {
     NewScope() => Strings.newArrivals,
     SaleScope() => Strings.sale,
+    AllProductsScope() => Strings.allProducts,
     _ => null,
   };
 

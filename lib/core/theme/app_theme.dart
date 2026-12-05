@@ -38,7 +38,6 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      fontFamily: LamsaFonts.body,
       textTheme: textTheme,
       // Light mode sits on the lightest token (white); dark keeps its own bg.
       scaffoldBackgroundColor: brightness == Brightness.light
