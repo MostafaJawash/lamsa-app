@@ -112,6 +112,12 @@ abstract final class Strings {
   static const completeExpired = 'انتهت مهلة التسجيل بـ Google. ابدأ من جديد.';
   static const completeRestart = 'العودة إلى تسجيل الدخول';
 
+  // Auth: Google + an existing phone account with the same email.
+  static const linkTitle = 'ربط حساب Google';
+  static const linkLead =
+      'يوجد حساب في المتجر بنفس هذا البريد. أدخل كلمة مرور ذلك الحساب مرة واحدة لنربطه بـ Google، وبعدها تدخل بالطريقتين.';
+  static const linkSubmit = 'ربط ومتابعة';
+
   // Auth: Google. The "dev" button is development scaffolding only.
   static const googleContinue = 'المتابعة مع Google';
   static const googleDev = 'دخول تجريبي بـ Google';

@@ -465,6 +465,57 @@ void main() {
     });
   });
 
+  group('link google screen', () {
+    const link = GoogleNeedsLink(
+      linkToken: 'link-1',
+      name: 'سارة',
+      email: 's@x.test',
+    );
+
+    testWidgets('explains, shows the account and needs a password', (
+      tester,
+    ) async {
+      await pumpAuth(tester, const LinkGoogleScreen(link: link));
+      expect(find.text(Strings.linkLead), findsOneWidget);
+      expect(find.textContaining('s@x.test'), findsOneWidget);
+      await tapText(tester, Strings.linkSubmit);
+      expect(find.text(Strings.errPasswordRequired), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
+
+    testWidgets('confirming the password links and signs in', (tester) async {
+      await pumpAuth(tester, const LinkGoogleScreen(link: link));
+      await type(tester, Strings.fieldPassword, 'secret123');
+      await tapText(tester, Strings.linkSubmit);
+      expect(fake.bodies['link'], {
+        'link_token': 'link-1',
+        'password': 'secret123',
+      });
+      expect(session.state.isAuthenticated, isTrue);
+    });
+
+    testWidgets('a wrong password shows under the field and stays', (
+      tester,
+    ) async {
+      fake.onLink = () async =>
+          throw apiError('GOOGLE_LINK_PASSWORD_INCORRECT', status: 401);
+      await pumpAuth(tester, const LinkGoogleScreen(link: link));
+      await type(tester, Strings.fieldPassword, 'wrong-pass');
+      await tapText(tester, Strings.linkSubmit);
+      expect(find.text('خادم: GOOGLE_LINK_PASSWORD_INCORRECT'), findsOneWidget);
+      expect(session.state.isAuthenticated, isFalse);
+    });
+
+    testWidgets('an expired link token asks to start again', (tester) async {
+      fake.onLink = () async => throw apiError('TOKEN_EXPIRED', status: 401);
+      await pumpAuth(tester, const LinkGoogleScreen(link: link));
+      await type(tester, Strings.fieldPassword, 'secret123');
+      await tapText(tester, Strings.linkSubmit);
+      await tapText(tester, Strings.completeRestart);
+      expect(find.text('MARK-login'), findsOneWidget);
+    });
+  });
+
   group('change password screen', () {
     testWidgets('forced: explains, has no back button, offers logout', (
       tester,

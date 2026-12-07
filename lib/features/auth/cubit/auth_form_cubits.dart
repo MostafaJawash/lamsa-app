@@ -146,15 +146,17 @@ final class RegisterCubit extends AuthFormCubit {
   }
 }
 
-/// Google sign-in. A known account signs straight in; a new one returns the
-/// [GoogleNeedsProfile] the caller must send to the complete-profile screen.
+/// Google sign-in. A known account signs straight in; otherwise it returns the
+/// step the caller must navigate to: [GoogleNeedsProfile] (new account, goes to
+/// the complete-profile screen) or [GoogleNeedsLink] (same email as a phone
+/// account, goes to the confirm-password screen).
 final class GoogleSignInCubit extends AuthFormCubit {
   GoogleSignInCubit(this._api, this._google, super.session, {super.delay});
 
   final AuthApi _api;
   final GoogleAuthService _google;
 
-  Future<GoogleNeedsProfile?> signIn() async {
+  Future<GoogleAuthResult?> signIn() async {
     if (state.submitting) return null;
     emit(
       state.copyWith(submitting: true, fieldErrors: const {}, formError: null),
@@ -173,7 +175,7 @@ final class GoogleSignInCubit extends AuthFormCubit {
           await session.signIn(tokens);
           if (!isClosed) emit(state.copyWith(submitting: false, done: true));
           return null;
-        case GoogleNeedsProfile():
+        case GoogleNeedsProfile() || GoogleNeedsLink():
           if (!isClosed) emit(state.copyWith(submitting: false));
           return result;
       }
@@ -192,6 +194,24 @@ final class GoogleSignInCubit extends AuthFormCubit {
       );
       return null;
     }
+  }
+}
+
+/// Google + an existing phone account with the same email: confirms that
+/// account's password once. The account keeps its password login.
+final class LinkGoogleCubit extends AuthFormCubit {
+  LinkGoogleCubit(this._api, this.linkToken, super.session, {super.delay});
+
+  final AuthApi _api;
+  final String linkToken;
+
+  Future<void> submit({required String password}) async {
+    if (reject({AuthField.password: validateLoginPassword(password)})) return;
+    await run(
+      () => _api.linkGoogle(linkToken: linkToken, password: password),
+      // An expired / stale link token means: start Google again.
+      options: const AuthErrorOptions(signup: true),
+    );
   }
 }
 

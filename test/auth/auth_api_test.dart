@@ -122,6 +122,38 @@ void main() {
     },
   );
 
+  test('google returns a link token when a phone account has the email', () async {
+    final adapter = _Adapter({
+      'registered': false,
+      'link_required': true,
+      'link_token': 'link-1',
+      'signup_token': null,
+      'profile': {'email': 'a@b.c', 'name': 'سارة'},
+    });
+    final r = await apiWith(adapter).loginWithGoogle(idToken: 'tok');
+    expect(r, isA<GoogleNeedsLink>());
+    final need = r as GoogleNeedsLink;
+    expect(need.linkToken, 'link-1');
+    expect(need.email, 'a@b.c');
+    expect(need.name, 'سارة');
+  });
+
+  test('link posts the link token and the password', () async {
+    final adapter = _Adapter(_pair);
+    final pair = await apiWith(adapter).linkGoogle(
+      linkToken: 'link-1',
+      password: 'secret123',
+      deviceName: 'Pixel',
+    );
+    expect(adapter.last!.path, '/auth/google/link');
+    expect(adapter.last!.data, {
+      'link_token': 'link-1',
+      'password': 'secret123',
+      'device_name': 'Pixel',
+    });
+    expect(pair.accessToken, isNotEmpty);
+  });
+
   test('complete posts the signup token with name and phone', () async {
     final adapter = _Adapter(_pair, 201);
     await apiWith(adapter).completeGoogleSignup(

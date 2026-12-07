@@ -115,7 +115,12 @@ Mirrors lamsa-web's real auth rules with native screens.
 
 **Gating the tabs.** Favorites, Cart and Account are gated inline by `SessionGate`: a guest sees "سجّل الدخول لمتابعة التسوق" with login/register buttons inside the tab (the bottom bar stays) and the tab swaps to the real content after login. `/orders`, `/notifications`, `/checkout` and the like still redirect to `/login?from=...`. Return paths are sanitized (`safeReturnPath`, like the web's `safeNext`).
 
-**Google sign-in today (dev only).** There are no OAuth client IDs yet. With `GOOGLE_SERVER_CLIENT_ID` empty, non-release builds use `DevGoogleAuthService`, which sends the backend's dev token `dev-google|<sub>|dev-<sub>@example.test|مستخدم تجريبي` (the backend must run with `GOOGLE_DEV_MODE=true`, development only). The random `sub` is created once and kept in secure storage, so every tap is the same fake user, as in the web. The button is labelled "دخول تجريبي بـ Google". A **release build without a client ID shows no Google button at all**. Once real IDs exist, set `GOOGLE_SERVER_CLIENT_ID` (see the manual steps below) and the app switches to the real `google_sign_in` flow automatically; the dev service is never selected then. New Google users go through complete-profile (name prefilled + phone).
+**Google sign-in.** An extra way in next to phone + password, on the login and register screens (`GoogleSignInSection`). With `GOOGLE_SERVER_CLIENT_ID` set (the web client ID, which the backend lists in `GOOGLE_CLIENT_IDS`; `env/dev.json` is git-ignored), the app uses the real `google_sign_in` flow and sends the ID token to `POST /auth/google`. The answer decides the next step:
+- known Google account: signed in at once;
+- new user: complete-profile (name prefilled + phone), then `/auth/google/complete`;
+- a **phone account with the same email** (Google-verified): the link screen (`/link-google`, `LinkGoogleCubit`) asks for that account's password once, then `/auth/google/link` links Google to it. The account keeps its password login (`auth_provider` stays `phone`), so it can sign in either way. A wrong password shows under the field (`GOOGLE_LINK_PASSWORD_INCORRECT`, shares the login rate limit and its countdown); an expired link token offers to start again; an email on several accounts is refused by the backend (`GOOGLE_EMAIL_AMBIGUOUS`).
+
+With `GOOGLE_SERVER_CLIENT_ID` empty, non-release builds use `DevGoogleAuthService`, which sends the backend's dev token `dev-google|<sub>|dev-<sub>@example.test|مستخدم تجريبي` (backend `GOOGLE_DEV_MODE=true`, development only), labelled "دخول تجريبي بـ Google". A release build without a client ID shows no Google button. The OAuth consent screen is in Testing mode: only the listed test users can sign in until it is published.
 
 **Guest-data merge.** `GuestDataMerger` runs after every sign-in (skipped while a password change is pending, then run after it). It is a no-op until the cart/favorites phase adds device-held guest data and the real `/favorites/merge` + `/cart/merge` calls.
 
@@ -290,17 +295,19 @@ flutter test
 Push and Google sign-in are inert until these are done. The app boots and works without them. No placeholder config files are committed on purpose.
 
 Firebase console (project `lamsa-c3e53`):
-- [x] Android app `com.lamsa.app` added; `google-services.json` is in `android/app/`. Still to add when needed (Google sign-in): debug and release SHA-1/SHA-256.
+- [x] Android app `com.lamsa.app` added; `google-services.json` is in `android/app/`. The debug SHA-1 is registered for Google sign-in; add the **release** (or Play App Signing) SHA-1 before shipping.
 - [x] iOS app `com.lamsa.app` added; `GoogleService-Info.plist` is in `ios/Runner/` and in the Runner target.
 - [ ] iOS: upload an APNs auth key in Project settings, Cloud Messaging; check in Xcode that Push Notifications shows under Signing & Capabilities (`Runner.entitlements` is already wired in the project and `UIBackgroundModes` is in `Info.plist`).
 - [x] Android: the Google services Gradle plugin is declared in `android/settings.gradle.kts` and applied by `android/app/build.gradle.kts` automatically once `android/app/google-services.json` exists (phase 5), and the `POST_NOTIFICATIONS` permission and the `orders` / `marketing` channels are in the code. Nothing left here except adding the file above.
 - [ ] Optional later: a top-level background message handler, and moving to Firebase Installation IDs together with the backend's `token=` to `fid=` change (the app registers classic FCM tokens today).
 
 Google OAuth (Google Cloud console, same project):
-- [ ] Create an Android OAuth client (package `com.lamsa.app` plus SHA-1) and an iOS OAuth client (bundle ID `com.lamsa.app`).
-- [ ] Use or create a Web OAuth client; put its ID in `env/dev.json` as `GOOGLE_SERVER_CLIENT_ID`.
-- [ ] iOS: add the iOS client ID and reversed client ID URL scheme to `Info.plist`.
-- [ ] Add every client ID (web, Android, iOS) to the backend's `GOOGLE_CLIENT_IDS`. For local testing the backend's `GOOGLE_DEV_MODE=true` accepts fake tokens.
+- [x] Android OAuth client (package `com.lamsa.app`, debug SHA-1) and iOS OAuth client (bundle ID `com.lamsa.app`) created.
+- [x] Web OAuth client ID is in `env/dev.json` as `GOOGLE_SERVER_CLIENT_ID` (and in the backend's `GOOGLE_CLIENT_IDS`).
+- [x] iOS: `GIDClientID` and the reversed-client-ID URL scheme are in `Info.plist` (the current `GoogleService-Info.plist` has no `CLIENT_ID`; download a fresh one from Firebase when convenient).
+- [ ] Android: add the release / Play App Signing SHA-1 to the Android OAuth client.
+- [ ] Publish the OAuth consent screen (or keep adding test users) before real customers sign in.
+- [ ] Test a real Google sign-in on a device (new account, existing Google account, and a phone account with the same email).
 
 Other:
 - [ ] Release signing for Android (`key.properties`, keystore; both are git-ignored). The release build type still signs with the debug key.

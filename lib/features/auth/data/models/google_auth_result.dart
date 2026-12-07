@@ -1,7 +1,8 @@
 import 'package:lamsa_app/features/auth/data/models/token_pair.dart';
 
-/// Result of `POST /auth/google`: either a known account (tokens) or a new
-/// one that must finish name + phone via `/auth/google/complete`.
+/// Result of `POST /auth/google`: a known account (tokens), a new one that
+/// must finish name + phone via `/auth/google/complete`, or a phone account
+/// with the same email that must confirm its password via `/auth/google/link`.
 sealed class GoogleAuthResult {
   const GoogleAuthResult();
 
@@ -12,6 +13,13 @@ sealed class GoogleAuthResult {
       );
     }
     final profile = json['profile'] as Map<String, dynamic>? ?? const {};
+    if (json['link_required'] == true) {
+      return GoogleNeedsLink(
+        linkToken: json['link_token'] as String,
+        name: profile['name'] as String?,
+        email: profile['email'] as String?,
+      );
+    }
     return GoogleNeedsProfile(
       signupToken: json['signup_token'] as String,
       name: profile['name'] as String?,
@@ -34,6 +42,17 @@ final class GoogleNeedsProfile extends GoogleAuthResult {
   });
 
   final String signupToken;
+  final String? name;
+  final String? email;
+}
+
+/// A phone account has the same (Google-verified) email: its password must be
+/// confirmed once before Google is linked to it. The link token lives 10
+/// minutes only.
+final class GoogleNeedsLink extends GoogleAuthResult {
+  const GoogleNeedsLink({required this.linkToken, this.name, this.email});
+
+  final String linkToken;
   final String? name;
   final String? email;
 }

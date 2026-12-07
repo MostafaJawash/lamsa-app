@@ -71,11 +71,26 @@ class GoogleSignInSection extends StatelessWidget {
                         ? null
                         : () async {
                             final router = GoRouter.of(context);
-                            final profile = await context
+                            final next = await context
                                 .read<GoogleSignInCubit>()
                                 .signIn();
-                            if (profile != null) {
-                              _pushCompleteProfile(router, profile, from);
+                            switch (next) {
+                              case GoogleNeedsProfile():
+                                _pushGoogleStep(
+                                  router,
+                                  Routes.completeProfile,
+                                  next,
+                                  from,
+                                );
+                              case GoogleNeedsLink():
+                                _pushGoogleStep(
+                                  router,
+                                  Routes.linkGoogle,
+                                  next,
+                                  from,
+                                );
+                              case GoogleRegistered() || null:
+                                break;
                             }
                           },
                     icon: const Icon(Icons.g_mobiledata, size: 28),
@@ -98,18 +113,15 @@ class GoogleSignInSection extends StatelessWidget {
   }
 }
 
-/// New Google user: on to name + phone, carrying the signup token in the route.
-void _pushCompleteProfile(
+/// Next Google step (name + phone for a new user, password for a user whose
+/// email matches a phone account), carrying its token in the route.
+void _pushGoogleStep(
   GoRouter router,
-  GoogleNeedsProfile profile,
+  String route,
+  GoogleAuthResult step,
   String? from,
 ) {
-  unawaited(
-    router.push<void>(
-      Routes.withFrom(Routes.completeProfile, from),
-      extra: profile,
-    ),
-  );
+  unawaited(router.push<void>(Routes.withFrom(route, from), extra: step));
 }
 
 class LoginScreen extends StatelessWidget {
@@ -357,6 +369,98 @@ class _RegisterViewState extends State<_RegisterView> {
                 child: const Text(Strings.registerLogin),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Google, email already used by a phone account: confirm its password once.
+class LinkGoogleScreen extends StatelessWidget {
+  const LinkGoogleScreen({required this.link, this.from, super.key});
+
+  final GoogleNeedsLink link;
+  final String? from;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) => LinkGoogleCubit(
+        context.read<AuthApi>(),
+        link.linkToken,
+        context.read<SessionCubit>(),
+      ),
+      child: _LinkGoogleView(link: link, from: from),
+    );
+  }
+}
+
+class _LinkGoogleView extends StatefulWidget {
+  const _LinkGoogleView({required this.link, required this.from});
+
+  final GoogleNeedsLink link;
+  final String? from;
+
+  @override
+  State<_LinkGoogleView> createState() => _LinkGoogleViewState();
+}
+
+class _LinkGoogleViewState extends State<_LinkGoogleView> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() =>
+      context.read<LinkGoogleCubit>().submit(password: _password.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<LinkGoogleCubit>();
+    return _LeaveOnSuccess<LinkGoogleCubit>(
+      from: widget.from,
+      child: AuthScaffold(
+        title: Strings.linkTitle,
+        lead: Strings.linkLead,
+        children: [
+          if (widget.link.email != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Spacing.lg),
+              child: Text(
+                '${Strings.completeGoogleAccount} ${widget.link.email}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          BlocBuilder<LinkGoogleCubit, AuthFormState>(
+            builder: (context, state) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PasswordInput(
+                  label: Strings.fieldPassword,
+                  controller: _password,
+                  error: state.fieldErrors[AuthField.password],
+                  onChanged: (_) => cubit.clearField(AuthField.password),
+                  onSubmitted: _submit,
+                ),
+                FormErrorBanner(
+                  error: state.formError,
+                  lockSeconds: state.lockSeconds,
+                  onLogin: () => context.go(Routes.login),
+                  // The link token lives 10 minutes: start Google again.
+                  onRestart: () => context.go(Routes.login),
+                ),
+                AuthSubmitButton(
+                  label: Strings.linkSubmit,
+                  submitting: state.submitting,
+                  locked: state.locked,
+                  onPressed: _submit,
+                ),
+              ],
+            ),
           ),
         ],
       ),

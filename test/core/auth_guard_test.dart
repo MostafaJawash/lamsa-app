@@ -50,6 +50,13 @@ void main() {
     expect(redirect(signedIn, '/orders'), isNull);
   });
 
+  test('the Google steps are auth routes: open signed out, bounce signed in', () {
+    for (final route in ['/complete-profile', '/link-google']) {
+      expect(redirect(out, route), isNull);
+      expect(redirect(signedIn, route), '/');
+    }
+  });
+
   test('must-change-password forces the change-password screen', () {
     final forced = SessionState(
       SessionStatus.authenticated,

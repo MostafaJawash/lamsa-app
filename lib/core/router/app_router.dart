@@ -163,6 +163,16 @@ GoRouter buildRouter(SessionCubit session) {
         ),
       ),
       GoRoute(
+        path: Routes.linkGoogle,
+        // Like complete-profile: the link token travels in the route.
+        redirect: (_, state) =>
+            state.extra is GoogleNeedsLink ? null : Routes.login,
+        builder: (_, state) => LinkGoogleScreen(
+          link: state.extra! as GoogleNeedsLink,
+          from: state.uri.queryParameters['from'],
+        ),
+      ),
+      GoRoute(
         path: Routes.changePassword,
         builder: (_, state) =>
             ChangePasswordScreen(from: state.uri.queryParameters['from']),

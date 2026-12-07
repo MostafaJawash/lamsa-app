@@ -121,6 +121,8 @@ AuthFailure mapAuthError(
           options.credentialsField ?? AuthField.currentPassword: message,
         },
       );
+    case 'GOOGLE_LINK_PASSWORD_INCORRECT':
+      return AuthFailure(fieldErrors: {AuthField.password: message});
     case 'ALREADY_REGISTERED':
       return form(FormErrorKind.alreadyRegistered);
     case 'TOO_MANY_ATTEMPTS':

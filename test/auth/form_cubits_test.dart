@@ -252,9 +252,33 @@ void main() {
         email: 's@x.test',
       );
       final c = google(FakeGoogle());
-      final need = await c.signIn();
+      final need = await c.signIn() as GoogleNeedsProfile?;
       expect(need!.signupToken, 'tok');
       expect(need.name, 'سارة');
+      expect(c.session.state.isAuthenticated, isFalse);
+    });
+
+    test('an email matching a phone account returns the link step', () async {
+      fake.onGoogle = () async => const GoogleNeedsLink(
+        linkToken: 'link-1',
+        name: 'سارة',
+        email: 's@x.test',
+      );
+      final c = google(FakeGoogle());
+      final need = await c.signIn();
+      expect(need, isA<GoogleNeedsLink>());
+      expect((need! as GoogleNeedsLink).linkToken, 'link-1');
+      expect(c.session.state.isAuthenticated, isFalse);
+      expect(c.state.submitting, isFalse);
+      expect(c.state.formError, isNull);
+    });
+
+    test('GOOGLE_EMAIL_AMBIGUOUS shows the backend message', () async {
+      fake.onGoogle = () async =>
+          throw api('GOOGLE_EMAIL_AMBIGUOUS', status: 409);
+      final c = google(FakeGoogle());
+      expect(await c.signIn(), isNull);
+      expect(c.state.formError!.message, 'خادم: GOOGLE_EMAIL_AMBIGUOUS');
       expect(c.session.state.isAuthenticated, isFalse);
     });
 
@@ -434,5 +458,79 @@ void main() {
         expect(c.state.fieldErrors.keys, [AuthField.newPassword]);
       },
     );
+  });
+
+  group('link google', () {
+    LinkGoogleCubit link() {
+      final session = makeSession(api: fake, storage: storage, merger: merger);
+      final c = LinkGoogleCubit(fake, 'link-1', session, delay: (_) async {});
+      addTearDown(c.close);
+      addTearDown(session.close);
+      return c;
+    }
+
+    test('needs a password before calling the backend', () async {
+      final c = link();
+      await c.submit(password: '');
+      expect(fake.calls, isEmpty);
+      expect(
+        c.state.fieldErrors[AuthField.password],
+        Strings.errPasswordRequired,
+      );
+    });
+
+    test('sends the link token + password and signs the session in', () async {
+      final c = link();
+      await c.submit(password: 'secret123');
+      expect(fake.bodies['link'], {
+        'link_token': 'link-1',
+        'password': 'secret123',
+      });
+      expect(c.state.done, isTrue);
+      expect(c.session.state.isAuthenticated, isTrue);
+      expect(storage.tokens, isNotNull);
+      expect(merger.merges, 1);
+    });
+
+    test('a wrong password lands under the password field, no session', () async {
+      fake.onLink = () async =>
+          throw api('GOOGLE_LINK_PASSWORD_INCORRECT', status: 401);
+      final c = link();
+      await c.submit(password: 'wrong-pass');
+      expect(
+        c.state.fieldErrors[AuthField.password],
+        'خادم: GOOGLE_LINK_PASSWORD_INCORRECT',
+      );
+      expect(c.state.formError, isNull);
+      expect(c.state.done, isFalse);
+      expect(c.state.submitting, isFalse);
+      expect(c.session.state.isAuthenticated, isFalse);
+    });
+
+    test('too many attempts locks the form with a countdown', () async {
+      fake.onLink = () async => throw api(
+        'TOO_MANY_ATTEMPTS',
+        status: 429,
+        retryAfter: const Duration(seconds: 30),
+      );
+      final c = link();
+      await c.submit(password: 'wrong-pass');
+      expect(c.state.formError!.kind, FormErrorKind.rateLimited);
+      expect(c.state.locked, isTrue);
+    });
+
+    test('an expired link token asks to start again', () async {
+      fake.onLink = () async => throw api('TOKEN_EXPIRED', status: 401);
+      final c = link();
+      await c.submit(password: 'secret123');
+      expect(c.state.formError!.kind, FormErrorKind.signupExpired);
+    });
+
+    test('ACCOUNT_DISABLED is its own kind', () async {
+      fake.onLink = () async => throw api('ACCOUNT_DISABLED', status: 403);
+      final c = link();
+      await c.submit(password: 'secret123');
+      expect(c.state.formError!.kind, FormErrorKind.disabled);
+    });
   });
 }

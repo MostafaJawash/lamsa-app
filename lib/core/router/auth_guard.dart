@@ -4,7 +4,8 @@ import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 bool _isAuthRoute(String location) =>
     location == Routes.login ||
     location == Routes.register ||
-    location == Routes.completeProfile;
+    location == Routes.completeProfile ||
+    location == Routes.linkGoogle;
 
 /// Pure redirect rules (testable without a router). Returns the location to
 /// redirect to, or null to stay.

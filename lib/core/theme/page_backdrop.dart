@@ -12,6 +12,7 @@ const quietRouteNames = {
   Routes.login,
   Routes.register,
   Routes.completeProfile,
+  Routes.linkGoogle,
   Routes.changePassword,
   Routes.password,
   Routes.profile,

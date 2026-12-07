@@ -20,6 +20,7 @@ abstract final class Routes {
   static const login = '/login';
   static const register = '/register';
   static const completeProfile = '/complete-profile';
+  static const linkGoogle = '/link-google';
   static const changePassword = '/change-password';
 
   // Bottom-nav tabs. They are placeholders for now.

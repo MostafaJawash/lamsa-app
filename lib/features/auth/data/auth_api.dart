@@ -94,6 +94,25 @@ class AuthApi {
         ),
       );
 
+  /// `POST /auth/google/link`: confirms the password of the phone account that
+  /// has the same email, links Google to it and returns its tokens.
+  Future<TokenPair> linkGoogle({
+    required String linkToken,
+    required String password,
+    String? deviceName,
+  }) async =>
+      TokenPair.fromJson(
+        await _post(
+          '/auth/google/link',
+          data: {
+            'link_token': linkToken,
+            'password': password,
+            'device_name': ?deviceName,
+          },
+          options: _public,
+        ),
+      );
+
   /// Rotates the pair. Single-use: the caller must store the result at once.
   Future<StoredTokens> refresh(String refreshToken) async {
     final r = await _dio.post<Map<String, dynamic>>(

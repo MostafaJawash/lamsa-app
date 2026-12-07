@@ -88,6 +88,7 @@ class FakeAuthApi implements AuthApi {
   Future<TokenPair> Function()? onRegister;
   Future<GoogleAuthResult> Function()? onGoogle;
   Future<TokenPair> Function()? onComplete;
+  Future<TokenPair> Function()? onLink;
   Future<TokenPair> Function()? onChange;
   Future<AuthUser> Function()? onMe;
   Future<AuthUser> Function()? onUpdateProfile;
@@ -158,6 +159,16 @@ class FakeAuthApi implements AuthApi {
       'phone': phone,
     });
     return (onComplete ?? () async => testPair())();
+  }
+
+  @override
+  Future<TokenPair> linkGoogle({
+    required String linkToken,
+    required String password,
+    String? deviceName,
+  }) async {
+    _log('link', {'link_token': linkToken, 'password': password});
+    return (onLink ?? () async => testPair())();
   }
 
   @override
