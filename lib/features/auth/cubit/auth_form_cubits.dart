@@ -115,6 +115,9 @@ final class LoginCubit extends AuthFormCubit {
   }
 }
 
+/// The last step of registration: name and password, sent with the
+/// `phone_verification_token` that the OTP step returned. The phone was
+/// already validated and verified.
 final class RegisterCubit extends AuthFormCubit {
   RegisterCubit(this._api, super.session, {super.delay});
 
@@ -125,10 +128,10 @@ final class RegisterCubit extends AuthFormCubit {
     required String countryCode,
     required String phone,
     required String password,
+    required String verificationToken,
   }) async {
     if (reject({
       AuthField.name: validateName(name),
-      AuthField.phone: validatePhone(phone),
       AuthField.password: validateNewPassword(
         password,
         phoneForms(countryCode, phone),
@@ -141,6 +144,7 @@ final class RegisterCubit extends AuthFormCubit {
         name: name.trim(),
         phone: combinePhone(countryCode, phone),
         password: password,
+        phoneVerificationToken: verificationToken,
       ),
     );
   }
@@ -215,7 +219,8 @@ final class LinkGoogleCubit extends AuthFormCubit {
   }
 }
 
-/// Google onboarding: name (prefilled from Google) and phone.
+/// Google onboarding: name (prefilled from Google) and phone. The phone is
+/// verified by an OTP first; this call sends everything with its token.
 final class CompleteProfileCubit extends AuthFormCubit {
   CompleteProfileCubit(
     this._api,
@@ -231,6 +236,7 @@ final class CompleteProfileCubit extends AuthFormCubit {
     required String name,
     required String countryCode,
     required String phone,
+    required String verificationToken,
   }) async {
     if (reject({
       AuthField.name: validateName(name),
@@ -243,6 +249,7 @@ final class CompleteProfileCubit extends AuthFormCubit {
         signupToken: signupToken,
         name: name.trim(),
         phone: combinePhone(countryCode, phone),
+        phoneVerificationToken: verificationToken,
       ),
       options: const AuthErrorOptions(signup: true),
     );

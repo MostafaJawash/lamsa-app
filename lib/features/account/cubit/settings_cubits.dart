@@ -95,9 +95,9 @@ final class ProfileCubit extends SettingsFormCubit {
   }
 }
 
-/// The login phone. The backend asks phone accounts for the current password
-/// (Google accounts have none); there is no SMS or code and the other
-/// sessions stay.
+/// The login phone. The new phone is verified by an OTP sent to it first; the
+/// backend then asks phone accounts for the current password too (Google
+/// accounts have none). The other sessions stay.
 final class PhoneCubit extends SettingsFormCubit {
   PhoneCubit(this._api, super.session, {super.delay});
 
@@ -108,6 +108,7 @@ final class PhoneCubit extends SettingsFormCubit {
     required String phone,
     required String currentPassword,
     required bool needsPassword,
+    required String verificationToken,
   }) async {
     if (reject({
       AuthField.phone: validatePhone(phone),
@@ -119,6 +120,7 @@ final class PhoneCubit extends SettingsFormCubit {
     await run(
       () => _api.changePhone(
         phone: combinePhone(countryCode, phone),
+        phoneVerificationToken: verificationToken,
         currentPassword: needsPassword ? currentPassword : null,
       ),
       options: const AuthErrorOptions(credentialsField: AuthField.currentPassword),

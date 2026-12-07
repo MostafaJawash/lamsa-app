@@ -27,6 +27,10 @@ enum FormErrorKind {
 
   /// Google signup token expired: start again from login.
   signupExpired,
+
+  /// PHONE_NOT_VERIFIED: the verification token is missing, expired, used or
+  /// for another phone. The flow goes back to the phone step for a new code.
+  phoneNotVerified,
 }
 
 final class FormError extends Equatable {
@@ -132,6 +136,8 @@ AuthFailure mapAuthError(
       );
     case 'ACCOUNT_DISABLED':
       return form(FormErrorKind.disabled);
+    case 'PHONE_NOT_VERIFIED':
+      return form(FormErrorKind.phoneNotVerified);
     case 'TOKEN_EXPIRED':
     case 'TOKEN_INVALID':
       if (options.signup) return form(FormErrorKind.signupExpired);

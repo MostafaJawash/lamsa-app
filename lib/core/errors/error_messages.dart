@@ -44,6 +44,16 @@ abstract final class ErrorMessages {
     'NOT_A_PASSWORD_ACCOUNT': 'هذا الحساب مرتبط بجوجل ولا يستخدم كلمة مرور.',
     'CURRENT_PASSWORD_REQUIRED': 'أدخل كلمة المرور الحالية.',
 
+    // Phone verification (WhatsApp code).
+    'OTP_INVALID': 'الكود غير صحيح. تحقق منه وحاول مرة أخرى.',
+    'OTP_EXPIRED': 'انتهت صلاحية الكود. اطلب كودًا جديدًا.',
+    'OTP_TOO_MANY_ATTEMPTS': 'محاولات خاطئة كثيرة. اطلب كودًا جديدًا للمتابعة.',
+    'OTP_RESEND_TOO_SOON': 'انتظر قليلًا قبل طلب كود جديد.',
+    'OTP_UNAVAILABLE': 'تعذّر إرسال الكود حاليًا. حاول بعد قليل.',
+    'PHONE_NOT_ON_WHATSAPP':
+        'هذا الرقم غير مسجّل على واتساب. تأكد من الرقم أو استخدم رقمًا آخر.',
+    'PHONE_NOT_VERIFIED': 'يجب توثيق رقم الهاتف أولًا.',
+
     // Addresses.
     'ADDRESS_NOT_FOUND': 'العنوان غير موجود.',
     'ADDRESS_LIMIT_REACHED': 'وصلت إلى الحد الأقصى من العناوين.',

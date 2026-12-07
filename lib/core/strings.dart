@@ -108,9 +108,43 @@ abstract final class Strings {
   static const completeLead =
       'خطوة أخيرة: أدخل اسمك ورقم هاتفك لنتواصل معك بشأن طلباتك.';
   static const completeGoogleAccount = 'حساب Google:';
-  static const completeSubmit = 'متابعة';
   static const completeExpired = 'انتهت مهلة التسجيل بـ Google. ابدأ من جديد.';
   static const completeRestart = 'العودة إلى تسجيل الدخول';
+
+  // Auth: phone verification (WhatsApp code), shared by register, Google
+  // signup and the phone change.
+  static const otpRegisterPhoneLead =
+      'أدخل رقم هاتفك وسنرسل لك كود التحقق عبر واتساب.';
+  static const otpSend = 'إرسال الكود';
+  static const otpCodeLabel = 'كود التحقق';
+  static const otpVerify = 'تحقق';
+  static const otpChangeNumber = 'تغيير الرقم';
+  static const otpResend = 'إعادة الإرسال';
+  static const otpResendNew = 'إرسال كود جديد';
+  static const otpErrCodeRequired = 'أدخل الكود المكوّن من 6 أرقام.';
+  static const otpCompleting = 'تم التحقق. جارٍ إكمال التسجيل...';
+  static const otpRetryComplete = 'إعادة المحاولة';
+  static const otpPausedTitle = 'التسجيل متوقف مؤقتًا';
+  static const otpPausedBody =
+      'خدمة إرسال الأكواد غير متاحة حاليًا. يمكنك تصفّح المتجر، ويمكن للمسجّلين تسجيل الدخول كالمعتاد.';
+  static const registerStepDetailsLead =
+      'تم توثيق رقمك. أدخل اسمك واختر كلمة مرور.';
+  static const phoneChangeLead =
+      'أدخل رقمك الجديد وسنرسل كود التحقق إليه عبر واتساب.';
+  static const phoneChangeVerifiedLead = 'تم توثيق الرقم الجديد.';
+  static String otpSentTo(String phone) =>
+      'أرسلنا كودًا إلى واتساب على الرقم $phone';
+  static String otpResendIn(int seconds) {
+    final m = (seconds ~/ 60).toString();
+    final sec = (seconds % 60).toString().padLeft(2, '0');
+    return 'إعادة الإرسال بعد $m:$sec';
+  }
+
+  static String otpAttemptsLeft(int n) => n == 1
+      ? 'تبقّت محاولة واحدة.'
+      : n == 2
+      ? 'تبقّت محاولتان.'
+      : 'تبقّت $n محاولات.';
 
   // Auth: Google + an existing phone account with the same email.
   static const linkTitle = 'ربط حساب Google';
@@ -394,8 +428,6 @@ abstract final class Strings {
   static const phoneCurrent = 'رقمك الحالي:';
   static const phoneHintPhone =
       'رقم هاتفك هو ما تسجّل به الدخول. أدخل كلمة مرورك الحالية لتأكيد التغيير.';
-  static const phoneHintGoogle =
-      'حسابك مرتبط بـ Google، لذلك لا تحتاج إلى كلمة مرور لتغيير الرقم.';
   static const phoneNew = 'رقم الهاتف الجديد';
   static const phoneSave = 'تغيير الرقم';
   static const passwordHint =

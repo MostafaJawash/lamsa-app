@@ -133,51 +133,58 @@ class PhoneInput extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 112,
-                child: DropdownButtonFormField<String>(
-                  initialValue: countryCode,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: Strings.fieldCountryCode,
-                  ),
-                  items: [
-                    for (final code in phoneCountryCodes)
-                      DropdownMenuItem(
-                        value: code,
-                        child: Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(code),
+          // Left-to-right whatever the app direction: the country code first,
+          // then the number beside it, like the number reads (+963 933...).
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 112,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: countryCode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: Strings.fieldCountryCode,
+                    ),
+                    items: [
+                      for (final code in phoneCountryCodes)
+                        DropdownMenuItem(
+                          value: code,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(code),
+                          ),
                         ),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) onCountryChanged(v);
-                  },
-                ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  onChanged: onChanged,
-                  keyboardType: TextInputType.phone,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.right,
-                  autofillHints: const [AutofillHints.telephoneNumberNational],
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: Strings.fieldPhone,
-                    hintText: Strings.fieldPhoneHint,
-                    errorText: error,
-                    errorMaxLines: 3,
+                    ],
+                    onChanged: (v) {
+                      if (v != null) onCountryChanged(v);
+                    },
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: Spacing.md),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    onChanged: onChanged,
+                    keyboardType: TextInputType.phone,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.right,
+                    autofillHints: const [
+                      AutofillHints.telephoneNumberNational,
+                    ],
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: Strings.fieldPhone,
+                      hintText: Strings.fieldPhoneHint,
+                      errorText: error,
+                      errorMaxLines: 3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -490,4 +497,125 @@ Future<void> showForgotPasswordDialog(BuildContext context) {
       ],
     ),
   );
+}
+
+/// "Continue with Google" button drawn to Google's branding guidelines:
+/// the multicolor G on a white (light) or #131314 (dark) surface, a 1 px
+/// neutral border, 14 px medium text, 40 px high, 12 px side padding and a
+/// 10 px gap between the logo and the label.
+class GoogleButton extends StatelessWidget {
+  const GoogleButton({required this.label, required this.onPressed, super.key});
+
+  final String label;
+
+  /// Null while a request is running (taps are ignored).
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = dark ? const Color(0xFF131314) : const Color(0xFFFFFFFF);
+    final border = dark ? const Color(0xFF8E918F) : const Color(0xFF747775);
+    final foreground = dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: border),
+    );
+    return Material(
+      color: background,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: shape,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CustomPaint(painter: _GoogleLogoPainter()),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Google's "G" (the official 48 x 48 mark), as four colored paths.
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 48, size.height / 48);
+    Paint fill(int argb) => Paint()..color = Color(argb);
+
+    final red = Path()
+      ..moveTo(24, 9.5)
+      ..cubicTo(27.54, 9.5, 30.71, 10.72, 33.21, 13.1)
+      ..lineTo(40.06, 6.25)
+      ..cubicTo(35.9, 2.38, 30.47, 0, 24, 0)
+      ..cubicTo(14.62, 0, 6.51, 5.38, 2.56, 13.22)
+      ..lineTo(10.54, 19.41)
+      ..cubicTo(12.43, 13.72, 17.74, 9.5, 24, 9.5)
+      ..close();
+    final blue = Path()
+      ..moveTo(46.98, 24.55)
+      ..cubicTo(46.98, 22.98, 46.83, 21.46, 46.6, 20)
+      ..lineTo(24, 20)
+      ..lineTo(24, 29.02)
+      ..lineTo(36.94, 29.02)
+      ..cubicTo(36.36, 31.98, 34.68, 34.5, 32.16, 36.2)
+      ..lineTo(39.89, 42.2)
+      ..cubicTo(44.4, 38.02, 46.98, 31.84, 46.98, 24.55)
+      ..close();
+    final yellow = Path()
+      ..moveTo(10.53, 28.59)
+      ..cubicTo(10.05, 27.14, 9.77, 25.6, 9.77, 24)
+      ..cubicTo(9.77, 22.4, 10.04, 20.86, 10.53, 19.41)
+      ..lineTo(2.55, 13.22)
+      ..cubicTo(0.92, 16.46, 0, 20.12, 0, 24)
+      ..cubicTo(0, 27.88, 0.92, 31.54, 2.56, 34.78)
+      ..lineTo(10.53, 28.59)
+      ..close();
+    final green = Path()
+      ..moveTo(24, 48)
+      ..cubicTo(30.48, 48, 35.93, 45.87, 39.89, 42.19)
+      ..lineTo(32.16, 36.19)
+      ..cubicTo(30.01, 37.64, 27.24, 38.49, 24, 38.49)
+      ..cubicTo(17.74, 38.49, 12.43, 34.27, 10.53, 28.58)
+      ..lineTo(2.55, 34.77)
+      ..cubicTo(6.51, 42.62, 14.62, 48, 24, 48)
+      ..close();
+
+    canvas
+      ..drawPath(red, fill(0xFFEA4335))
+      ..drawPath(blue, fill(0xFF4285F4))
+      ..drawPath(yellow, fill(0xFFFBBC05))
+      ..drawPath(green, fill(0xFF34A853));
+  }
+
+  @override
+  bool shouldRepaint(_GoogleLogoPainter oldDelegate) => false;
 }

@@ -9,6 +9,7 @@ import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 import 'package:lamsa_app/features/auth/data/auth_api.dart';
 import 'package:lamsa_app/features/auth/data/google_auth_service.dart';
 import 'package:lamsa_app/features/auth/data/models/google_auth_result.dart';
+import 'package:lamsa_app/features/auth/data/models/otp_models.dart';
 import 'package:lamsa_app/features/auth/presentation/auth_screens.dart';
 
 import 'auth_fakes.dart';
@@ -314,9 +315,220 @@ void main() {
     });
   });
 
-  group('register screen', () {
-    testWidgets('live hints follow the backend password rules', (tester) async {
+  /// Phone step -> code step -> (register) name + password step.
+  Future<void> sendCode(WidgetTester tester, {String phone = '0933123456'}) async {
+    await type(tester, Strings.fieldPhone, phone);
+    await tapText(tester, Strings.otpSend);
+  }
+
+  Future<void> enterCode(WidgetTester tester, String code) async {
+    await tester.enterText(field(Strings.otpCodeLabel), code);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> reachDetails(WidgetTester tester) async {
+    await pumpAuth(tester, const RegisterScreen());
+    await sendCode(tester);
+    await enterCode(tester, '123456');
+  }
+
+  group('register screen: phone step', () {
+    testWidgets('starts with the phone only and asks if the channel is up', (
+      tester,
+    ) async {
       await pumpAuth(tester, const RegisterScreen());
+      expect(fake.calls, ['otpStatus']);
+      expect(find.text(Strings.otpRegisterPhoneLead), findsOneWidget);
+      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldName), findsNothing);
+      expect(find.text(Strings.fieldPassword), findsNothing);
+      expect(find.widgetWithText(FilledButton, Strings.otpSend), findsOneWidget);
+    });
+
+    testWidgets('an invalid phone shows the error and sends nothing', (
+      tester,
+    ) async {
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester, phone: '12');
+      expect(find.text(Strings.errPhoneInvalid), findsOneWidget);
+      expect(fake.count('requestOtp'), 0);
+    });
+
+    testWidgets('sending goes to the code step with the phone and a countdown', (
+      tester,
+    ) async {
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      expect(fake.bodies['requestOtp'], {
+        'phone': '+963933123456',
+        'signup_token': null,
+      });
+      expect(find.text(Strings.otpSentTo('+963933123456')), findsOneWidget);
+      expect(field(Strings.otpCodeLabel), findsOneWidget);
+      expect(find.text(Strings.otpResendIn(60)), findsOneWidget);
+    });
+
+    testWidgets('a paused channel shows the notice instead of the phone step', (
+      tester,
+    ) async {
+      fake.onOtpStatus = () async =>
+          const OtpStatus(available: false, message: 'التسجيل متوقف الآن');
+      await pumpAuth(tester, const RegisterScreen());
+      expect(find.text(Strings.otpPausedTitle), findsOneWidget);
+      expect(find.text('التسجيل متوقف الآن'), findsOneWidget);
+      expect(field(Strings.fieldPhone), findsNothing);
+      expect(find.text(Strings.otpSend), findsNothing);
+    });
+
+    testWidgets('a phone of another account offers to log in', (tester) async {
+      fake.onRequestOtp = () async => throw apiError('PHONE_TAKEN', status: 409);
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      expect(find.text('خادم: PHONE_TAKEN'), findsOneWidget);
+      expect(field(Strings.otpCodeLabel), findsNothing);
+      // The link under the phone and the footer share one label.
+      expect(find.text(Strings.loginInstead), findsNWidgets(2));
+      await tester.tap(find.text(Strings.loginInstead).first);
+      await tester.pumpAndSettle();
+      expect(find.text('MARK-login'), findsOneWidget);
+    });
+
+    testWidgets('a number without WhatsApp is explained', (tester) async {
+      fake.onRequestOtp = () async => throw apiError('PHONE_NOT_ON_WHATSAPP');
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      expect(find.text('خادم: PHONE_NOT_ON_WHATSAPP'), findsOneWidget);
+      expect(find.text(Strings.otpSend), findsOneWidget);
+    });
+
+    testWidgets('OTP_UNAVAILABLE shows its message on the phone step', (
+      tester,
+    ) async {
+      fake.onRequestOtp = () async =>
+          throw apiError('OTP_UNAVAILABLE', status: 503);
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      expect(find.text('خادم: OTP_UNAVAILABLE'), findsOneWidget);
+      expect(field(Strings.otpCodeLabel), findsNothing);
+    });
+
+    testWidgets('requesting again too soon shows a countdown on the button', (
+      tester,
+    ) async {
+      fake.onRequestOtp = () async => throw apiError(
+        'OTP_RESEND_TOO_SOON',
+        status: 429,
+        retryAfter: const Duration(seconds: 30),
+      );
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      expect(find.text('خادم: OTP_RESEND_TOO_SOON'), findsOneWidget);
+      expect(find.text(Strings.otpResendIn(30)), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, Strings.otpResendIn(30)),
+      );
+      expect(button.onPressed, isNull);
+      expect(fake.count('requestOtp'), 1);
+    });
+  });
+
+  group('register screen: code step', () {
+    testWidgets('a wrong code is explained, the field is cleared, retry works', (
+      tester,
+    ) async {
+      fake.onVerifyOtp = () async => throw apiError('OTP_INVALID');
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      await enterCode(tester, '000000');
+      expect(find.text('خادم: OTP_INVALID'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field(Strings.otpCodeLabel)).controller!.text,
+        isEmpty,
+      );
+      expect(field(Strings.fieldName), findsNothing);
+
+      fake.onVerifyOtp = () async =>
+          const OtpVerified(token: 'vt-2', expiresIn: 600);
+      await enterCode(tester, '123456');
+      expect(field(Strings.fieldName), findsOneWidget);
+    });
+
+    testWidgets('an expired code asks for a new one', (tester) async {
+      fake.onRequestOtp = () async => testChallenge(resendAfter: 0);
+      fake.onVerifyOtp = () async => throw apiError('OTP_EXPIRED');
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      await enterCode(tester, '123456');
+      expect(find.text('خادم: OTP_EXPIRED'), findsOneWidget);
+      expect(find.text(Strings.otpVerify), findsNothing);
+
+      await tapText(tester, Strings.otpResendNew);
+      expect(fake.count('requestOtp'), 2);
+      expect(find.text('خادم: OTP_EXPIRED'), findsNothing);
+      expect(find.text(Strings.otpVerify), findsOneWidget);
+    });
+
+    testWidgets('too many wrong attempts lock the code until a new one', (
+      tester,
+    ) async {
+      fake.onRequestOtp = () async => testChallenge(resendAfter: 0);
+      fake.onVerifyOtp = () async =>
+          throw apiError('OTP_TOO_MANY_ATTEMPTS', status: 429);
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      await enterCode(tester, '123456');
+      expect(find.text('خادم: OTP_TOO_MANY_ATTEMPTS'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field(Strings.otpCodeLabel)).enabled,
+        isFalse,
+      );
+      expect(find.text(Strings.otpResendNew), findsOneWidget);
+    });
+
+    testWidgets('resending too soon starts the countdown the backend asked for', (
+      tester,
+    ) async {
+      fake.onRequestOtp = () async => testChallenge(resendAfter: 0);
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      fake.onRequestOtp = () async => throw apiError(
+        'OTP_RESEND_TOO_SOON',
+        status: 429,
+        retryAfter: const Duration(seconds: 30),
+      );
+      await tapText(tester, Strings.otpResend);
+      expect(find.text('خادم: OTP_RESEND_TOO_SOON'), findsOneWidget);
+      expect(find.text(Strings.otpResendIn(30)), findsOneWidget);
+    });
+
+    testWidgets('the number can be changed from the code step', (tester) async {
+      await pumpAuth(tester, const RegisterScreen());
+      await sendCode(tester);
+      await tapText(tester, Strings.otpChangeNumber);
+      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.otpCodeLabel), findsNothing);
+      // The same phone is still cooling down; the button says so.
+      expect(find.text(Strings.otpResendIn(60)), findsOneWidget);
+    });
+  });
+
+  group('register screen: name and password step', () {
+    testWidgets('only appears after the code, and shows the verified phone', (
+      tester,
+    ) async {
+      await reachDetails(tester);
+      expect(find.text(Strings.registerStepDetailsLead), findsOneWidget);
+      expect(find.text('+963933123456'), findsOneWidget);
+      expect(field(Strings.fieldName), findsOneWidget);
+      expect(field(Strings.fieldPhone), findsNothing);
+      expect(fake.bodies['verifyOtp'], {
+        'challenge_id': 'ch-1',
+        'code': '123456',
+      });
+    });
+
+    testWidgets('live hints follow the backend password rules', (tester) async {
+      await reachDetails(tester);
       expect(ruleStates(tester), [false, false, false]);
 
       await type(tester, Strings.fieldPassword, 'abc');
@@ -337,11 +549,10 @@ void main() {
       expect(ruleStates(tester), [true, true, true]);
     });
 
-    testWidgets('the "not your phone" hint follows the phone field', (
+    testWidgets('the "not your phone" rule uses the verified phone', (
       tester,
     ) async {
-      await pumpAuth(tester, const RegisterScreen());
-      await type(tester, Strings.fieldPhone, '0933123456');
+      await reachDetails(tester);
       await type(tester, Strings.fieldPassword, '0933123456');
       expect(ruleStates(tester)[2], isFalse);
       await type(tester, Strings.fieldPassword, '0933123456x');
@@ -349,71 +560,82 @@ void main() {
     });
 
     testWidgets(
-      'invalid input shows every field error and does not call the backend',
+      'invalid input shows the field errors and does not call the backend',
       (tester) async {
-        await pumpAuth(tester, const RegisterScreen());
-        await type(tester, Strings.fieldPhone, '12');
+        await reachDetails(tester);
         await type(tester, Strings.fieldPassword, '12345678');
         await tapText(tester, Strings.registerSubmit);
         expect(find.text(Strings.errNameRequired), findsOneWidget);
-        expect(find.text(Strings.errPhoneInvalid), findsOneWidget);
         expect(find.text(Strings.errPasswordDigits), findsOneWidget);
-        expect(fake.calls, isEmpty);
+        expect(fake.count('register'), 0);
       },
     );
 
-    testWidgets('registers and signs in', (tester) async {
-      await pumpAuth(tester, const RegisterScreen());
+    testWidgets('registers with the verification token and signs in', (
+      tester,
+    ) async {
+      await reachDetails(tester);
       await type(tester, Strings.fieldName, 'ليلى أحمد');
-      await type(tester, Strings.fieldPhone, '0933123456');
       await type(tester, Strings.fieldPassword, 'secret123');
       await tapText(tester, Strings.registerSubmit);
       expect(fake.bodies['register'], {
         'name': 'ليلى أحمد',
         'phone': '+963933123456',
         'password': 'secret123',
+        'phone_verification_token': 'vt-1',
       });
       expect(session.state.isAuthenticated, isTrue);
     });
 
-    testWidgets('a taken phone is shown under the phone field', (tester) async {
-      fake.onRegister = () async => throw apiError('PHONE_TAKEN', status: 409);
-      await pumpAuth(tester, const RegisterScreen());
+    testWidgets('a backend weak-password rejection is shown under the password', (
+      tester,
+    ) async {
+      fake.onRegister = () async => throw apiError('WEAK_PASSWORD', status: 422);
+      await reachDetails(tester);
       await type(tester, Strings.fieldName, 'ليلى');
-      await type(tester, Strings.fieldPhone, '0933123456');
       await type(tester, Strings.fieldPassword, 'secret123');
       await tapText(tester, Strings.registerSubmit);
-      expect(find.text('خادم: PHONE_TAKEN'), findsOneWidget);
+      expect(find.text('خادم: WEAK_PASSWORD'), findsOneWidget);
+      expect(field(Strings.fieldPassword), findsOneWidget); // still on the step
+    });
+
+    testWidgets('a refused token (PHONE_NOT_VERIFIED) goes back to the phone step', (
+      tester,
+    ) async {
+      fake.onRegister = () async =>
+          throw apiError('PHONE_NOT_VERIFIED', status: 422);
+      await reachDetails(tester);
+      await type(tester, Strings.fieldName, 'ليلى');
+      await type(tester, Strings.fieldPassword, 'secret123');
+      await tapText(tester, Strings.registerSubmit);
+      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(find.text('خادم: PHONE_NOT_VERIFIED'), findsOneWidget);
       expect(session.state.isAuthenticated, isFalse);
     });
 
-    testWidgets(
-      'a backend weak-password rejection is shown under the password',
-      (tester) async {
-        fake.onRegister = () async =>
-            throw apiError('WEAK_PASSWORD', status: 422);
-        await pumpAuth(tester, const RegisterScreen());
-        await type(tester, Strings.fieldName, 'ليلى');
-        await type(tester, Strings.fieldPhone, '0933123456');
-        await type(tester, Strings.fieldPassword, 'secret123');
-        await tapText(tester, Strings.registerSubmit);
-        expect(find.text('خادم: WEAK_PASSWORD'), findsOneWidget);
-      },
-    );
+    testWidgets('a phone taken in the meantime goes back to the phone step', (
+      tester,
+    ) async {
+      fake.onRegister = () async => throw apiError('PHONE_TAKEN', status: 409);
+      await reachDetails(tester);
+      await type(tester, Strings.fieldName, 'ليلى');
+      await type(tester, Strings.fieldPassword, 'secret123');
+      await tapText(tester, Strings.registerSubmit);
+      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(find.text('خادم: PHONE_TAKEN'), findsOneWidget);
+    });
 
     testWidgets('an existing Google account offers to log in instead', (
       tester,
     ) async {
       fake.onRegister = () async =>
           throw apiError('ALREADY_REGISTERED', status: 409);
-      await pumpAuth(tester, const RegisterScreen());
+      await reachDetails(tester);
       await type(tester, Strings.fieldName, 'ليلى');
-      await type(tester, Strings.fieldPhone, '0933123456');
       await type(tester, Strings.fieldPassword, 'secret123');
       await tapText(tester, Strings.registerSubmit);
-      // The banner link and the footer link share the same label.
       expect(find.text('خادم: ALREADY_REGISTERED'), findsOneWidget);
-      expect(find.text(Strings.loginInstead), findsNWidgets(2));
+      expect(find.text(Strings.loginInstead), findsOneWidget);
     });
   });
 
@@ -435,33 +657,85 @@ void main() {
       expect(find.textContaining('s@x.test'), findsOneWidget);
     });
 
-    testWidgets('needs a phone, then completes with the signup token', (
+    testWidgets('needs a name and a phone before any code is sent', (
       tester,
     ) async {
       await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
-      await tapText(tester, Strings.completeSubmit);
+      await tapText(tester, Strings.otpSend);
       expect(find.text(Strings.errPhoneRequired), findsOneWidget);
-      expect(fake.calls, isEmpty);
 
+      await tester.enterText(field(Strings.fieldName), ' ');
       await type(tester, Strings.fieldPhone, '0933123456');
-      await tapText(tester, Strings.completeSubmit);
+      await tapText(tester, Strings.otpSend);
+      expect(find.text(Strings.errNameRequired), findsOneWidget);
+      expect(fake.count('requestOtp'), 0);
+    });
+
+    testWidgets('verifies the phone, then completes with both tokens', (
+      tester,
+    ) async {
+      await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
+      await sendCode(tester);
+      // The signup token travels with the code request.
+      expect(fake.bodies['requestOtp'], {
+        'phone': '+963933123456',
+        'signup_token': 'signup-1',
+      });
+      expect(fake.count('complete'), 0);
+
+      await enterCode(tester, '123456');
       expect(fake.bodies['complete'], {
         'signup_token': 'signup-1',
         'name': 'سارة',
         'phone': '+963933123456',
+        'phone_verification_token': 'vt-1',
       });
       expect(session.state.isAuthenticated, isTrue);
     });
 
-    testWidgets('an expired signup token asks to start again', (tester) async {
-      fake.onComplete = () async =>
-          throw apiError('TOKEN_EXPIRED', status: 401);
+    testWidgets('an expired signup token on the code request asks to start again', (
+      tester,
+    ) async {
+      fake.onRequestOtp = () async => throw apiError('TOKEN_EXPIRED', status: 401);
       await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
-      await type(tester, Strings.fieldPhone, '0933123456');
-      await tapText(tester, Strings.completeSubmit);
+      await sendCode(tester);
       expect(find.text(Strings.completeRestart), findsOneWidget);
       await tapText(tester, Strings.completeRestart);
       expect(find.text('MARK-login'), findsOneWidget);
+    });
+
+    testWidgets('an expired signup token on the last call asks to start again', (
+      tester,
+    ) async {
+      fake.onComplete = () async =>
+          throw apiError('TOKEN_EXPIRED', status: 401);
+      await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
+      await sendCode(tester);
+      await enterCode(tester, '123456');
+      expect(find.text(Strings.completeRestart), findsOneWidget);
+      await tapText(tester, Strings.completeRestart);
+      expect(find.text('MARK-login'), findsOneWidget);
+    });
+
+    testWidgets('a refused token goes back to the phone step with the reason', (
+      tester,
+    ) async {
+      fake.onComplete = () async =>
+          throw apiError('PHONE_NOT_VERIFIED', status: 422);
+      await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
+      await sendCode(tester);
+      await enterCode(tester, '123456');
+      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(find.text('خادم: PHONE_NOT_VERIFIED'), findsOneWidget);
+    });
+
+    testWidgets('a wrong code keeps the user on the code step', (tester) async {
+      fake.onVerifyOtp = () async => throw apiError('OTP_INVALID');
+      await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
+      await sendCode(tester);
+      await enterCode(tester, '000000');
+      expect(find.text('خادم: OTP_INVALID'), findsOneWidget);
+      expect(fake.count('complete'), 0);
     });
   });
 

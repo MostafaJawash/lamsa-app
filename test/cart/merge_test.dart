@@ -237,7 +237,7 @@ void main() {
       await seedGuest(favorites: const [GuestFavorite(productId: 1)]);
       final cubit = CompleteProfileCubit(kit.auth, 'signup', kit.session);
       addTearDown(cubit.close);
-      await cubit.submit(name: 'سارة', countryCode: '+963', phone: '0933123456');
+      await cubit.submit(name: 'سارة', countryCode: '+963', phone: '0933123456', verificationToken: 'vt-1');
       expect(kit.api.count_('mergeFavorites'), 1);
       expect(kit.favorites.state.ids, {1});
     });

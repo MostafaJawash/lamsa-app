@@ -163,10 +163,12 @@ void main() {
         countryCode: '+963',
         phone: '12',
         password: '12345678',
+        verificationToken: 'vt-1',
       );
       expect(fake.calls, isEmpty);
       expect(c.state.fieldErrors[AuthField.name], Strings.errNameRequired);
-      expect(c.state.fieldErrors[AuthField.phone], Strings.errPhoneInvalid);
+      // The phone was validated and verified in the OTP step.
+      expect(c.state.fieldErrors[AuthField.phone], isNull);
       expect(
         c.state.fieldErrors[AuthField.password],
         Strings.errPasswordDigits,
@@ -180,6 +182,7 @@ void main() {
         countryCode: '+963',
         phone: '0933123456',
         password: '0933 123 456',
+        verificationToken: 'vt-1',
       );
       expect(c.state.fieldErrors[AuthField.password], Strings.errPasswordPhone);
       expect(fake.calls, isEmpty);
@@ -192,11 +195,13 @@ void main() {
         countryCode: '+963',
         phone: '0933123456',
         password: 'secret123',
+        verificationToken: 'vt-1',
       );
       expect(fake.bodies['register'], {
         'name': 'ليلى',
         'phone': '+963933123456',
         'password': 'secret123',
+        'phone_verification_token': 'vt-1',
       });
       expect(c.state.done, isTrue);
     });
@@ -209,6 +214,7 @@ void main() {
         countryCode: '+963',
         phone: '0933123456',
         password: 'secret123',
+        verificationToken: 'vt-1',
       );
       expect(c.state.fieldErrors[AuthField.phone], 'خادم: PHONE_TAKEN');
       expect(c.state.formError, isNull);
@@ -222,6 +228,7 @@ void main() {
         countryCode: '+963',
         phone: '0933123456',
         password: 'secret123',
+        verificationToken: 'vt-1',
       );
       expect(c.state.fieldErrors[AuthField.password], 'خادم: WEAK_PASSWORD');
     });
@@ -330,11 +337,12 @@ void main() {
 
     test('sends the signup token with name and phone', () async {
       final c = complete();
-      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456');
+      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456', verificationToken: 'vt-1');
       expect(fake.bodies['complete'], {
         'signup_token': 'signup-1',
         'name': 'سارة',
         'phone': '+963933123456',
+        'phone_verification_token': 'vt-1',
       });
       expect(c.state.done, isTrue);
     });
@@ -342,20 +350,20 @@ void main() {
     test('an expired signup token asks to start again', () async {
       fake.onComplete = () async => throw api('TOKEN_EXPIRED', status: 401);
       final c = complete();
-      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456');
+      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456', verificationToken: 'vt-1');
       expect(c.state.formError!.kind, FormErrorKind.signupExpired);
     });
 
     test('PHONE_TAKEN lands on the phone field', () async {
       fake.onComplete = () async => throw api('PHONE_TAKEN', status: 409);
       final c = complete();
-      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456');
+      await c.submit(name: 'سارة', countryCode: '+963', phone: '0933123456', verificationToken: 'vt-1');
       expect(c.state.fieldErrors[AuthField.phone], isNotNull);
     });
 
     test('requires a name and a valid phone', () async {
       final c = complete();
-      await c.submit(name: ' ', countryCode: '+963', phone: 'abc');
+      await c.submit(name: ' ', countryCode: '+963', phone: 'abc', verificationToken: 'vt-1');
       expect(fake.calls, isEmpty);
       expect(
         c.state.fieldErrors.keys,

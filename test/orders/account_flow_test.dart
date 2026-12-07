@@ -326,7 +326,7 @@ void main() {
         Strings.accountOrders: Strings.orders,
         Strings.accountAddresses: Strings.addresses,
         Strings.accountProfile: Strings.profileSave,
-        Strings.accountPhone: Strings.phoneSave,
+        Strings.accountPhone: Strings.otpSend,
         Strings.accountPassword: Strings.changeSubmit,
       }.entries) {
         await tapText(tester, find.widgetWithText(ListTile, entry.key));
@@ -377,41 +377,105 @@ void main() {
       expect(find.text('تعذّر حفظ البيانات.'), findsOneWidget);
     });
 
-    testWidgets('phone: needs the current password, no SMS, maps backend errors to fields', (tester) async {
+    testWidgets('phone: new number, WhatsApp code, then the current password', (tester) async {
       final auth = FakeAuthApi();
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
+      expect(find.text(Strings.phoneChangeLead), findsOneWidget);
+      expect(find.widgetWithText(TextField, Strings.fieldCurrentPassword), findsNothing);
+
+      // Step 1: a bad phone is stopped before the backend.
+      await tapText(tester, tapTarget(Strings.otpSend));
+      expect(auth.count('requestChangeOtp'), 0);
+      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await tapText(tester, tapTarget(Strings.otpSend));
+      // The session-protected endpoint, never the public one.
+      expect(auth.count('requestOtp'), 0);
+      expect(auth.bodies['requestChangeOtp'], {'phone': '+963944000111'});
+
+      // Step 2: the code.
+      expect(find.text(Strings.otpSentTo('+963944000111')), findsOneWidget);
+      await typeInto(tester, Strings.otpCodeLabel, '123456');
+      await tester.pumpAndSettle();
+      expect(auth.bodies['verifyOtp'], {'challenge_id': 'ch-1', 'code': '123456'});
+      expect(auth.count('changePhone'), 0);
+
+      // Step 3: the password; a wrong one stays here with the token kept.
       expect(find.text(Strings.phoneHintPhone), findsOneWidget);
       await tapText(tester, tapTarget(Strings.phoneSave));
-      expect(auth.count('changePhone'), 0); // empty phone and password
-
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      expect(auth.count('changePhone'), 0); // empty password
       await typeInto(tester, Strings.fieldCurrentPassword, 'Wrong123');
       auth.onChangePhone = () async => throw err('INVALID_CREDENTIALS', 401, message: 'كلمة المرور غير صحيحة.');
       await tapText(tester, tapTarget(Strings.phoneSave));
       expect(find.text('كلمة المرور غير صحيحة.'), findsOneWidget);
-
-      auth.onChangePhone = () async => throw err('PHONE_TAKEN', 409, message: 'هذا الرقم مستخدم.');
-      await tapText(tester, tapTarget(Strings.phoneSave));
-      expect(find.text('هذا الرقم مستخدم.'), findsOneWidget);
+      expect(auth.count('verifyOtp'), 1);
 
       auth.onChangePhone = () async => testUser(phone: '+963944000111');
       await typeInto(tester, Strings.fieldCurrentPassword, 'Right1234');
       await tapText(tester, tapTarget(Strings.phoneSave));
-      expect(auth.bodies['changePhone'], {'phone': '+963944000111', 'current_password': 'Right1234'});
+      expect(auth.bodies['changePhone'], {
+        'phone': '+963944000111',
+        'phone_verification_token': 'vt-1',
+        'current_password': 'Right1234',
+      });
       expect(f.deps.session.state.user!.phone, '+963944000111');
       expect(find.text(Strings.toastPhoneChanged), findsOneWidget);
     });
 
-    testWidgets('phone: a Google account has no password field', (tester) async {
+    testWidgets('phone: a number of another account is explained at the first step', (tester) async {
+      final auth = FakeAuthApi()
+        ..onRequestChangeOtp = () async => throw err('PHONE_TAKEN', 409, message: 'هذا الرقم مستخدم.');
+      final f = await AppFlow.launch(tester, auth: auth);
+      await f.open(tester, Routes.phone);
+      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await tapText(tester, tapTarget(Strings.otpSend));
+      expect(find.text('هذا الرقم مستخدم.'), findsOneWidget);
+      expect(find.widgetWithText(TextField, Strings.otpCodeLabel), findsNothing);
+    });
+
+    testWidgets('phone: a wrong code is explained and the number is not changed', (tester) async {
+      final auth = FakeAuthApi()
+        ..onVerifyOtp = () async => throw err('OTP_INVALID', 422, message: 'الكود غير صحيح.');
+      final f = await AppFlow.launch(tester, auth: auth);
+      await f.open(tester, Routes.phone);
+      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await tapText(tester, tapTarget(Strings.otpSend));
+      await typeInto(tester, Strings.otpCodeLabel, '000000');
+      await tester.pumpAndSettle();
+      expect(find.text('الكود غير صحيح.'), findsOneWidget);
+      expect(auth.count('changePhone'), 0);
+    });
+
+    testWidgets('phone: a refused token goes back to the first step', (tester) async {
+      final auth = FakeAuthApi();
+      final f = await AppFlow.launch(tester, auth: auth);
+      await f.open(tester, Routes.phone);
+      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await tapText(tester, tapTarget(Strings.otpSend));
+      await typeInto(tester, Strings.otpCodeLabel, '123456');
+      await tester.pumpAndSettle();
+      await typeInto(tester, Strings.fieldCurrentPassword, 'Right1234');
+      auth.onChangePhone = () async => throw err('PHONE_NOT_VERIFIED', 422, message: 'يجب توثيق الرقم أولًا.');
+      await tapText(tester, tapTarget(Strings.phoneSave));
+      expect(find.text('يجب توثيق الرقم أولًا.'), findsOneWidget);
+      expect(find.widgetWithText(TextField, Strings.fieldPhone), findsOneWidget);
+    });
+
+    testWidgets('phone: a Google account has no password step; the code finishes it', (tester) async {
       final auth = FakeAuthApi()..onMe = () async => testUser(provider: 'google');
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
-      expect(find.text(Strings.phoneHintGoogle), findsOneWidget);
-      expect(find.widgetWithText(TextField, Strings.fieldCurrentPassword), findsNothing);
+      expect(find.text(Strings.phoneChangeLead), findsOneWidget);
       await typeInto(tester, Strings.fieldPhone, '944000111');
-      await tapText(tester, tapTarget(Strings.phoneSave));
-      expect(auth.bodies['changePhone'], {'phone': '+963944000111', 'current_password': null});
+      await tapText(tester, tapTarget(Strings.otpSend));
+      await typeInto(tester, Strings.otpCodeLabel, '123456');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, Strings.fieldCurrentPassword), findsNothing);
+      expect(auth.bodies['changePhone'], {
+        'phone': '+963944000111',
+        'phone_verification_token': 'vt-1',
+        'current_password': null,
+      });
     });
 
     testWidgets('password: a voluntary change validates, maps the error and goes back with a toast', (tester) async {

@@ -296,11 +296,25 @@ void main() {
       expect(patch.last!.data, {'email': null}); // a blank email clears it
 
       final phone = Adapter(user);
-      await AuthApi(dioWith(phone)).changePhone(phone: '+963944000111', currentPassword: 'Abc12345');
+      await AuthApi(dioWith(phone)).changePhone(
+        phone: '+963944000111',
+        phoneVerificationToken: 'vt-1',
+        currentPassword: 'Abc12345',
+      );
       expect(phone.last!.path, '/users/me/phone');
-      expect(phone.last!.data, {'phone': '+963944000111', 'current_password': 'Abc12345'});
-      await AuthApi(dioWith(phone)).changePhone(phone: '+963944000111');
-      expect(phone.last!.data, {'phone': '+963944000111'}); // Google account
+      expect(phone.last!.data, {
+        'phone': '+963944000111',
+        'phone_verification_token': 'vt-1',
+        'current_password': 'Abc12345',
+      });
+      await AuthApi(dioWith(phone)).changePhone(
+        phone: '+963944000111',
+        phoneVerificationToken: 'vt-1',
+      );
+      expect(phone.last!.data, {
+        'phone': '+963944000111',
+        'phone_verification_token': 'vt-1',
+      }); // Google account
     });
   });
 

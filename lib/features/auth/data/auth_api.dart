@@ -4,6 +4,7 @@ import 'package:lamsa_app/core/network/auth_interceptor.dart';
 import 'package:lamsa_app/core/storage/token_storage.dart';
 import 'package:lamsa_app/features/auth/data/models/auth_user.dart';
 import 'package:lamsa_app/features/auth/data/models/google_auth_result.dart';
+import 'package:lamsa_app/features/auth/data/models/otp_models.dart';
 import 'package:lamsa_app/features/auth/data/models/token_pair.dart';
 
 /// Typed client for the backend's `/auth` endpoints and `/users/me`.
@@ -31,6 +32,7 @@ class AuthApi {
     required String name,
     required String phone,
     required String password,
+    required String phoneVerificationToken,
     String? deviceName,
   }) async =>
       TokenPair.fromJson(
@@ -40,6 +42,7 @@ class AuthApi {
             'name': name,
             'phone': phone,
             'password': password,
+            'phone_verification_token': phoneVerificationToken,
             'device_name': ?deviceName,
           },
           options: _public,
@@ -79,6 +82,7 @@ class AuthApi {
     required String signupToken,
     required String name,
     required String phone,
+    required String phoneVerificationToken,
     String? deviceName,
   }) async =>
       TokenPair.fromJson(
@@ -88,6 +92,7 @@ class AuthApi {
             'signup_token': signupToken,
             'name': name,
             'phone': phone,
+            'phone_verification_token': phoneVerificationToken,
             'device_name': ?deviceName,
           },
           options: _public,
@@ -171,17 +176,62 @@ class AuthApi {
             .map,
       );
 
-  /// `POST /users/me/phone`. Phone accounts must confirm with their current
-  /// password; Google accounts have none. No SMS or code, and the other
-  /// sessions stay.
+  /// `POST /users/me/phone`. Needs the `phone_verification_token` of an OTP
+  /// sent to the NEW phone; phone accounts also confirm with their current
+  /// password (Google accounts have none). The other sessions stay.
   Future<AuthUser> changePhone({
     required String phone,
+    required String phoneVerificationToken,
     String? currentPassword,
   }) async =>
       AuthUser.fromJson(
         await _post(
           '/users/me/phone',
-          data: {'phone': phone, 'current_password': ?currentPassword},
+          data: {
+            'phone': phone,
+            'phone_verification_token': phoneVerificationToken,
+            'current_password': ?currentPassword,
+          },
         ),
       );
+
+  /// `POST /auth/phone-otp/request`: sends a WhatsApp code to a new phone. A
+  /// Google signup also passes its [signupToken].
+  Future<OtpChallenge> requestPhoneOtp({
+    required String phone,
+    String? signupToken,
+  }) async =>
+      OtpChallenge.fromJson(
+        await _post(
+          '/auth/phone-otp/request',
+          data: {'phone': phone, 'signup_token': ?signupToken},
+          options: _public,
+        ),
+      );
+
+  /// `POST /users/me/phone/otp/request`: the same for a phone change; protected
+  /// by the session token and it does not check the password.
+  Future<OtpChallenge> requestPhoneChangeOtp({required String phone}) async =>
+      OtpChallenge.fromJson(
+        await _post('/users/me/phone/otp/request', data: {'phone': phone}),
+      );
+
+  /// `POST /auth/phone-otp/verify` (shared by every flow).
+  Future<OtpVerified> verifyPhoneOtp({
+    required String challengeId,
+    required String code,
+  }) async =>
+      OtpVerified.fromJson(
+        await _post(
+          '/auth/phone-otp/verify',
+          data: {'challenge_id': challengeId, 'code': code},
+          options: _public,
+        ),
+      );
+
+  /// `GET /auth/phone-otp/status`: false means registration is paused.
+  Future<OtpStatus> phoneOtpStatus() async => OtpStatus.fromJson(
+    (await sendJson(_dio, 'GET', '/auth/phone-otp/status', options: _public))
+        .map,
+  );
 }

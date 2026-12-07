@@ -225,14 +225,46 @@ void main() {
         expect(find.text(Strings.completeLead), findsOneWidget);
 
         await enter(tester, Strings.fieldPhone, '0933123456');
-        await tapButton(tester, Strings.completeSubmit);
+        await tapButton(tester, Strings.otpSend);
+        expect(fake.bodies['requestOtp']!['signup_token'], 'tok-1');
+        await enter(tester, Strings.otpCodeLabel, '123456');
+        await tester.pumpAndSettle();
 
         expect(fake.bodies['complete']!['signup_token'], 'tok-1');
+        expect(fake.bodies['complete']!['phone_verification_token'], 'vt-1');
         expect(find.text(Strings.completeLead), findsNothing);
         expect(find.byType(NavigationBar), findsOneWidget);
         expect(deps.session.state.isAuthenticated, isTrue);
       },
     );
+
+    testWidgets('register: three steps, then in the shell', (tester) async {
+      await launch(tester);
+      deps.router.go('/register');
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.otpRegisterPhoneLead), findsOneWidget);
+
+      await enter(tester, Strings.fieldPhone, '0933123456');
+      await tapButton(tester, Strings.otpSend);
+      expect(find.text(Strings.otpSentTo('+963933123456')), findsOneWidget);
+
+      await enter(tester, Strings.otpCodeLabel, '123456');
+      await tester.pumpAndSettle();
+      expect(find.text(Strings.registerStepDetailsLead), findsOneWidget);
+
+      await enter(tester, Strings.fieldName, 'ليلى');
+      await enter(tester, Strings.fieldPassword, 'secret123');
+      await tapButton(tester, Strings.registerSubmit);
+
+      expect(fake.bodies['register'], {
+        'name': 'ليلى',
+        'phone': '+963933123456',
+        'password': 'secret123',
+        'phone_verification_token': 'vt-1',
+      });
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(deps.session.state.isAuthenticated, isTrue);
+    });
 
     testWidgets('complete-profile without a signup token goes back to login', (
       tester,

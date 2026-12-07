@@ -9,6 +9,7 @@ import 'package:lamsa_app/features/auth/data/google_auth_service.dart';
 import 'package:lamsa_app/features/auth/data/guest_data_merger.dart';
 import 'package:lamsa_app/features/auth/data/models/auth_user.dart';
 import 'package:lamsa_app/features/auth/data/models/google_auth_result.dart';
+import 'package:lamsa_app/features/auth/data/models/otp_models.dart';
 import 'package:lamsa_app/features/auth/data/models/token_pair.dart';
 import 'package:lamsa_app/features/cart/cubit/cart_cubit.dart';
 import 'package:lamsa_app/features/cart/data/cart_api.dart';
@@ -73,6 +74,12 @@ class MemoryTokenStorage implements TokenStorage {
   Future<void> clear() async => tokens = null;
 }
 
+OtpChallenge testChallenge({int resendAfter = 60}) => OtpChallenge(
+  challengeId: 'ch-1',
+  expiresIn: 300,
+  resendAfter: resendAfter,
+);
+
 StoredTokens storedTokens() => StoredTokens(
   accessToken: 'a',
   refreshToken: 'r',
@@ -93,6 +100,10 @@ class FakeAuthApi implements AuthApi {
   Future<AuthUser> Function()? onMe;
   Future<AuthUser> Function()? onUpdateProfile;
   Future<AuthUser> Function()? onChangePhone;
+  Future<OtpChallenge> Function()? onRequestOtp;
+  Future<OtpChallenge> Function()? onRequestChangeOtp;
+  Future<OtpVerified> Function()? onVerifyOtp;
+  Future<OtpStatus> Function()? onOtpStatus;
 
   void _log(String name, Map<String, Object?> body) {
     calls.add(name);
@@ -110,10 +121,46 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<AuthUser> changePhone({
     required String phone,
+    required String phoneVerificationToken,
     String? currentPassword,
   }) async {
-    _log('changePhone', {'phone': phone, 'current_password': currentPassword});
+    _log('changePhone', {
+      'phone': phone,
+      'phone_verification_token': phoneVerificationToken,
+      'current_password': currentPassword,
+    });
     return (onChangePhone ?? () async => testUser())();
+  }
+
+  @override
+  Future<OtpChallenge> requestPhoneOtp({
+    required String phone,
+    String? signupToken,
+  }) async {
+    _log('requestOtp', {'phone': phone, 'signup_token': signupToken});
+    return (onRequestOtp ?? () async => testChallenge())();
+  }
+
+  @override
+  Future<OtpChallenge> requestPhoneChangeOtp({required String phone}) async {
+    _log('requestChangeOtp', {'phone': phone});
+    return (onRequestChangeOtp ?? () async => testChallenge())();
+  }
+
+  @override
+  Future<OtpVerified> verifyPhoneOtp({
+    required String challengeId,
+    required String code,
+  }) async {
+    _log('verifyOtp', {'challenge_id': challengeId, 'code': code});
+    return (onVerifyOtp ??
+        () async => const OtpVerified(token: 'vt-1', expiresIn: 600))();
+  }
+
+  @override
+  Future<OtpStatus> phoneOtpStatus() async {
+    calls.add('otpStatus');
+    return (onOtpStatus ?? () async => const OtpStatus(available: true))();
   }
 
   @override
@@ -131,9 +178,15 @@ class FakeAuthApi implements AuthApi {
     required String name,
     required String phone,
     required String password,
+    required String phoneVerificationToken,
     String? deviceName,
   }) async {
-    _log('register', {'name': name, 'phone': phone, 'password': password});
+    _log('register', {
+      'name': name,
+      'phone': phone,
+      'password': password,
+      'phone_verification_token': phoneVerificationToken,
+    });
     return (onRegister ?? () async => testPair())();
   }
 
@@ -151,12 +204,14 @@ class FakeAuthApi implements AuthApi {
     required String signupToken,
     required String name,
     required String phone,
+    required String phoneVerificationToken,
     String? deviceName,
   }) async {
     _log('complete', {
       'signup_token': signupToken,
       'name': name,
       'phone': phone,
+      'phone_verification_token': phoneVerificationToken,
     });
     return (onComplete ?? () async => testPair())();
   }

@@ -85,6 +85,7 @@ void main() {
         name: 'ليلى',
         phone: '+963933123456',
         password: 'secret123',
+        phoneVerificationToken: 'vt-1',
         deviceName: 'Pixel',
       );
       expect(adapter.last!.path, '/auth/register');
@@ -92,6 +93,7 @@ void main() {
         'name': 'ليلى',
         'phone': '+963933123456',
         'password': 'secret123',
+        'phone_verification_token': 'vt-1',
         'device_name': 'Pixel',
       });
     },
@@ -160,12 +162,74 @@ void main() {
       signupToken: 's',
       name: 'سارة',
       phone: '+963933123456',
+      phoneVerificationToken: 'vt-1',
     );
     expect(adapter.last!.path, '/auth/google/complete');
     expect(adapter.last!.data, {
       'signup_token': 's',
       'name': 'سارة',
       'phone': '+963933123456',
+      'phone_verification_token': 'vt-1',
+    });
+  });
+
+  group('phone verification', () {
+    const challenge = {
+      'challenge_id': 'ch-1',
+      'expires_in': 300,
+      'resend_after': 60,
+    };
+
+    test('request posts the phone anonymously and parses the challenge', () async {
+      final adapter = _Adapter(challenge, 202);
+      final c = await apiWith(adapter).requestPhoneOtp(phone: '+963933123456');
+      expect(adapter.last!.path, '/auth/phone-otp/request');
+      expect(adapter.last!.data, {'phone': '+963933123456'});
+      expect(adapter.last!.extra[AuthExtra.noAuth], isTrue);
+      expect(c.challengeId, 'ch-1');
+      expect(c.expiresIn, 300);
+      expect(c.resendAfter, 60);
+    });
+
+    test('a Google signup adds its signup token to the same request', () async {
+      final adapter = _Adapter(challenge, 202);
+      await apiWith(adapter).requestPhoneOtp(
+        phone: '+963933123456',
+        signupToken: 'signup-1',
+      );
+      expect(adapter.last!.path, '/auth/phone-otp/request');
+      expect(adapter.last!.data, {
+        'phone': '+963933123456',
+        'signup_token': 'signup-1',
+      });
+    });
+
+    test('the phone-change request is authenticated', () async {
+      final adapter = _Adapter(challenge, 202);
+      await apiWith(adapter).requestPhoneChangeOtp(phone: '+963944000111');
+      expect(adapter.last!.path, '/users/me/phone/otp/request');
+      expect(adapter.last!.data, {'phone': '+963944000111'});
+      expect(adapter.last!.extra[AuthExtra.noAuth], isNot(true));
+    });
+
+    test('verify posts challenge_id + code (not the phone) and returns the token', () async {
+      final adapter = _Adapter({'verification_token': 'vt-1', 'expires_in': 600});
+      final v = await apiWith(adapter)
+          .verifyPhoneOtp(challengeId: 'ch-1', code: '123456');
+      expect(adapter.last!.path, '/auth/phone-otp/verify');
+      expect(adapter.last!.data, {'challenge_id': 'ch-1', 'code': '123456'});
+      expect(adapter.last!.extra[AuthExtra.noAuth], isTrue);
+      expect(v.token, 'vt-1');
+      expect(v.expiresIn, 600);
+    });
+
+    test('status reads whether the channel is up', () async {
+      final adapter = _Adapter({'available': false, 'message': 'متوقف'});
+      final s = await apiWith(adapter).phoneOtpStatus();
+      expect(adapter.last!.method, 'GET');
+      expect(adapter.last!.path, '/auth/phone-otp/status');
+      expect(s.available, isFalse);
+      expect(s.message, 'متوقف');
     });
   });
 
