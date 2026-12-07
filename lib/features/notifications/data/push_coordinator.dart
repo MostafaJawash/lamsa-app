@@ -60,21 +60,38 @@ final class PushCoordinator {
 
   final _subs = <StreamSubscription<PushMessage>>[];
   final _banners = StreamController<ForegroundPush>.broadcast();
+  final _incoming = StreamController<ForegroundPush>.broadcast();
 
   Stream<ForegroundPush> get banners => _banners.stream;
+
+  /// Every foreground push that was accepted (signed in, not a duplicate),
+  /// emitted right after the badge is bumped and before the banner. A mounted
+  /// inbox listens to put the new notification at the top at once.
+  Stream<ForegroundPush> get incoming => _incoming.stream;
 
   Future<void> _onForeground(PushMessage message) async {
     try {
       final link = PushLink.fromData(message.data);
+      final id = link.hasId ? link.notificationId : '(none)';
       // A push for a signed-out device means nothing to show.
-      if (!session.state.isAuthenticated) return;
-      if (!await push.shown.firstTime(link.notificationId)) return;
+      if (!session.state.isAuthenticated) {
+        debugPrint('[push] foreground push $id dropped: signed out');
+        return;
+      }
+      if (!await push.shown.firstTime(link.notificationId)) {
+        debugPrint('[push] foreground push $id dropped: already shown');
+        return;
+      }
       if (!link.isTest) {
         unread
           ..increment()
           ..refresh().ignore();
+        debugPrint('[push] foreground push $id: badge bumped to ${unread.state}');
       }
-      _banners.add(ForegroundPush(message, link));
+      final shownPush = ForegroundPush(message, link);
+      _incoming.add(shownPush);
+      _banners.add(shownPush);
+      debugPrint('[push] foreground push $id: banner shown');
     } on Object catch (e) {
       debugPrint('[push] foreground handling failed: $e');
     }
@@ -115,5 +132,6 @@ final class PushCoordinator {
       await s.cancel();
     }
     await _banners.close();
+    await _incoming.close();
   }
 }

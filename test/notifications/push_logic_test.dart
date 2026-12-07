@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:lamsa_app/core/network/interceptors.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
+import 'package:lamsa_app/features/notifications/cubit/notification_cubits.dart';
 import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
 import 'package:lamsa_app/features/notifications/data/devices_api.dart';
 import 'package:lamsa_app/features/notifications/data/notification_format.dart';
@@ -150,6 +154,49 @@ void main() {
   });
 
   group('dedup by notification_id', () {
+    test('a store that returns an unmodifiable list (nothing saved yet) still works', () async {
+      final s = SeenIds(_ConstListStore(), PushSets.shown);
+      expect(await s.firstTime('8576'), isTrue);
+      expect(await s.firstTime('8577'), isTrue);
+      expect(await s.firstTime('8578'), isTrue);
+      expect(await s.firstTime('8577'), isFalse);
+    });
+
+    group('on the real storage (SharedPreferencesAsync)', () {
+      setUp(() {
+        SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      });
+
+      test('the first push on a fresh install does not throw, repeats are caught', () async {
+        final store = SharedPrefsPushStore();
+        expect(await store.readIds(PushSets.shown), isEmpty);
+        final s = SeenIds(store, PushSets.shown);
+        expect(await s.firstTime('8576'), isTrue);
+        expect(await s.firstTime('8577'), isTrue);
+        expect(await s.firstTime('8578'), isTrue);
+        expect(await s.firstTime('8576'), isFalse);
+        expect(await s.firstTime('8578'), isFalse);
+      });
+
+      test('a list that was saved and loaded again can grow', () async {
+        expect(await SeenIds(SharedPrefsPushStore(), PushSets.shown).firstTime('1'), isTrue);
+        // A new instance reads what the first one stored.
+        final again = SeenIds(SharedPrefsPushStore(), PushSets.shown);
+        expect(await again.firstTime('1'), isFalse);
+        expect(await again.firstTime('2'), isTrue);
+        expect(await again.firstTime('3'), isTrue);
+        expect(await SharedPrefsPushStore().readIds(PushSets.shown), ['1', '2', '3']);
+      });
+
+      test('readIds always hands out a list that can be changed', () async {
+        final store = SharedPrefsPushStore();
+        await store.readIds(PushSets.shown)
+          ..add('x');
+        await store.writeIds(PushSets.shown, ['a']);
+        await store.readIds(PushSets.shown)
+          ..add('b');
+      });
+    });
     test('the same id is new once', () async {
       final s = SeenIds(MemoryPushStore(), PushSets.shown);
       expect(await s.firstTime('1'), isTrue);
@@ -494,6 +541,104 @@ void main() {
     });
   });
 
+  group('InboxCubit live pushes', () {
+    late FakeNotificationsApi api;
+    late SessionCubit session;
+    late UnreadCubit unread;
+    late StreamController<ForegroundPush> pushes;
+    late InboxCubit inbox;
+
+    ForegroundPush incoming(String id, {String title = 'وصل طلبك'}) {
+      final m = pushOf(id: id, title: title);
+      return ForegroundPush(m, PushLink.fromData(m.data));
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    setUp(() async {
+      api = FakeNotificationsApi([notif(2), notif(1, read: true)]);
+      session = makeSession();
+      await session.signIn(testPair());
+      unread = UnreadCubit(api, session);
+      pushes = StreamController<ForegroundPush>.broadcast();
+      inbox = InboxCubit(api, unread, pushes: pushes.stream);
+      await inbox.load();
+    });
+
+    tearDown(() async {
+      await inbox.close();
+      await unread.close();
+      await pushes.close();
+    });
+
+    test('a push shows at the top at once, counted as unread', () async {
+      final states = <InboxState>[];
+      final sub = inbox.stream.listen(states.add);
+      pushes.add(incoming('3'));
+      await Future<void>.delayed(Duration.zero);
+      expect(states.first.items.first.id, 3);
+      expect(states.first.items.first.title, 'وصل طلبك');
+      expect(states.first.items.first.isRead, isFalse);
+      expect(states.first.unread, 2);
+      expect(states.first.total, 3);
+      await sub.cancel();
+    });
+
+    test('the reconcile replaces the pushed row with the backend one, no duplicate', () async {
+      api.all = [notif(3), ...api.all];
+      pushes.add(incoming('3'));
+      await settle();
+      expect(inbox.state.items.map((n) => n.id), [3, 2, 1]);
+      expect(inbox.state.items.first.title, 'تم شحن طلبك #3'); // the backend's
+      expect(inbox.state.total, 3);
+      expect(inbox.state.unread, 2);
+      expect(unread.state, 2);
+    });
+
+    test('the same push twice adds one row', () async {
+      api.all = [notif(3), ...api.all];
+      pushes
+        ..add(incoming('3'))
+        ..add(incoming('3'));
+      await settle();
+      expect(inbox.state.items.where((n) => n.id == 3), hasLength(1));
+    });
+
+    test('a push without an inbox id (test push) is ignored', () async {
+      final m = pushOf(id: '', linkType: '', linkValue: '', orderId: '', test: true);
+      final calls = api.calls.length;
+      pushes.add(ForegroundPush(m, PushLink.fromData(m.data)));
+      await settle();
+      expect(inbox.state.items.map((n) => n.id), [2, 1]);
+      expect(api.calls.length, calls);
+    });
+
+    test('a failed inbox loads again when a push arrives', () async {
+      api.listError = notifError('NETWORK_ERROR', 0);
+      await inbox.load();
+      expect(inbox.state.status, InboxLoad.failed);
+      api
+        ..listError = null
+        ..all = [notif(3), ...api.all];
+      pushes.add(incoming('3'));
+      await settle();
+      expect(inbox.state.status, InboxLoad.ready);
+      expect(inbox.state.items.first.id, 3);
+    });
+
+    test('a closed inbox no longer listens', () async {
+      await inbox.close();
+      final calls = api.calls.length;
+      pushes.add(incoming('3'));
+      await settle();
+      expect(api.calls.length, calls);
+    });
+  });
+
   group('PushCoordinator', () {
     late FakePushMessaging fcm;
     late FakeDevicesApi devices;
@@ -548,6 +693,100 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(unread.state, 3); // confirmed by the backend
       expect(api.calls, contains('unreadCount'));
+    });
+
+    test('the badge goes up at once, before the backend is asked', () async {
+      await build();
+      expect(unread.state, 2);
+      final seen = <int>[];
+      final sub = unread.stream.listen(seen.add);
+      fcm.messageController.add(pushOf(id: '125'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      // 3 comes from the push itself (the backend still counts 2).
+      expect(seen.first, 3);
+      await sub.cancel();
+    });
+
+    test('incoming carries each accepted push once, before its banner', () async {
+      await build();
+      final order = <String>[];
+      coordinator.incoming.listen((p) => order.add('incoming:${p.link.notificationId}'));
+      coordinator.banners.listen((p) => order.add('banner:${p.link.notificationId}'));
+      fcm.messageController
+        ..add(pushOf(id: '125'))
+        ..add(pushOf(id: '125'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(order, ['incoming:125', 'banner:125']);
+    });
+
+    test('every drop and every stage logs its reason', () async {
+      final logs = <String>[];
+      final old = debugPrint;
+      debugPrint = (m, {wrapWidth}) => logs.add(m ?? '');
+      addTearDown(() => debugPrint = old);
+
+      await build(signedIn: false);
+      expect(logs, contains('[push] init: push available'));
+      fcm.messageController.add(pushOf(id: '125'));
+      await Future<void>.delayed(Duration.zero);
+      expect(logs, contains('[push] foreground message received (id 125)'));
+      expect(logs, contains('[push] foreground push 125 dropped: signed out'));
+
+      await session.signIn(testPair());
+      fcm.messageController
+        ..add(pushOf(id: '126'))
+        ..add(pushOf(id: '126'));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(logs.where((l) => l.contains('push 126: banner shown')), hasLength(1));
+      expect(logs.where((l) => l.contains('push 126: badge bumped')), hasLength(1));
+      expect(logs, contains('[push] foreground push 126 dropped: already shown'));
+    });
+
+    test('Firebase unavailable is logged and nothing is listened to', () async {
+      final logs = <String>[];
+      final old = debugPrint;
+      debugPrint = (m, {wrapWidth}) => logs.add(m ?? '');
+      addTearDown(() => debugPrint = old);
+      final off = FakePushMessaging()..configured = false;
+      final s = PushService(FakeDevicesApi(), messaging: off, store: MemoryPushStore(), platform: 'android');
+      await s.init();
+      expect(logs, contains('[push] init: push unavailable'));
+      await s.dispose();
+      await off.close();
+    });
+
+    test('on the real storage the very first push is accepted (badge, inbox feed, banner)', () async {
+      SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      await build();
+      final real = PushService(devices, messaging: fcm, store: SharedPrefsPushStore(), platform: 'android');
+      final c = PushCoordinator(
+        push: real,
+        session: session,
+        api: api,
+        unread: unread,
+        navigate: went.add,
+      );
+      await real.init();
+      final got = <String>[];
+      c.incoming.listen((p) => got.add('incoming:${p.link.notificationId}'));
+      c.banners.listen((p) => got.add('banner:${p.link.notificationId}'));
+      final before = unread.state;
+      for (final id in ['8576', '8577', '8578']) {
+        fcm.messageController.add(pushOf(id: id));
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(got, [
+        'incoming:8576', 'banner:8576',
+        'incoming:8577', 'banner:8577',
+        'incoming:8578', 'banner:8578',
+      ]);
+      expect(unread.state, greaterThan(before - 1));
+      await c.dispose();
+      await real.dispose();
     });
 
     test('a push delivered twice (at-least-once) is shown once', () async {
@@ -674,4 +913,25 @@ void main() {
 class _FailingUnread extends FakeNotificationsApi {
   @override
   Future<int> unreadCount() async => throw notifError('NETWORK_ERROR', 0);
+}
+
+/// Like the plugin on a fresh install: nothing saved, an unmodifiable list.
+class _ConstListStore implements PushStore {
+  @override
+  Future<List<String>> readIds(String set) async => const [];
+
+  @override
+  Future<void> writeIds(String set, List<String> ids) async {}
+
+  @override
+  Future<String?> readToken() async => null;
+
+  @override
+  Future<void> writeToken(String? token) async {}
+
+  @override
+  Future<bool> readFlag(String name) async => false;
+
+  @override
+  Future<void> writeFlag(String name, {required bool value}) async {}
 }

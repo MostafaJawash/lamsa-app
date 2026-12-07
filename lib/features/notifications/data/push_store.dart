@@ -42,9 +42,13 @@ final class SharedPrefsPushStore implements PushStore {
       );
 
   @override
-  Future<List<String>> readIds(String set) async =>
-      await _safe<List<String>?>(() => _prefs.getStringList(_idsKey(set)), null) ??
-      const [];
+  Future<List<String>> readIds(String set) async => List<String>.of(
+        await _safe<List<String>?>(
+              () => _prefs.getStringList(_idsKey(set)),
+              null,
+            ) ??
+            const <String>[],
+      );
 
   @override
   Future<void> writeIds(String set, List<String> ids) =>
@@ -117,7 +121,9 @@ final class SeenIds {
     final result = Completer<bool>();
     // Serialised, so two pushes arriving together cannot both be "first".
     _queue = _queue.then((_) async {
-      final ids = _ids ??= await _store.readIds(_set);
+      // Copied: whatever a store returns (an empty const list, a plugin's
+      // list) must never decide whether we can add to it.
+      final ids = _ids ??= List<String>.of(await _store.readIds(_set));
       if (ids.contains(id)) {
         result.complete(false);
         return;

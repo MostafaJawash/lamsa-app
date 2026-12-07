@@ -64,6 +64,7 @@ final class FirebasePushMessaging implements PushMessaging {
       // The app draws its own banner in the foreground (iOS would otherwise
       // stay silent, Android never shows one).
       await _fm.setForegroundNotificationPresentationOptions();
+      debugPrint('[push] Firebase started');
       return true;
     } on Object catch (e) {
       debugPrint('[push] Firebase not configured, push disabled: $e');

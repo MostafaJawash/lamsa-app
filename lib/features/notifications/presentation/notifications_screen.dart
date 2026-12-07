@@ -32,6 +32,7 @@ class NotificationsScreen extends StatelessWidget {
         create: (context) => InboxCubit(
           context.read<NotificationsApi>(),
           context.read<UnreadCubit>(),
+          pushes: context.read<PushCoordinator>().incoming,
         )..load(),
         child: _InboxView(clock: clock),
       );

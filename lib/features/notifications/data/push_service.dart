@@ -65,10 +65,27 @@ final class PushService {
   /// Starts Firebase and begins listening. Safe to call without config files.
   Future<void> init() async {
     _available = await _messaging.initialize();
+    debugPrint('[push] init: push ${_available ? 'available' : 'unavailable'}');
     if (!_available) return;
     _subscriptions
-      ..add(_messaging.onMessage.listen(_foreground.add))
-      ..add(_messaging.onOpened.listen(_opened.add));
+      ..add(
+        _messaging.onMessage.listen((m) {
+          debugPrint(
+            '[push] foreground message received '
+            '(id ${m.data['notification_id'] ?? '(none)'})',
+          );
+          _foreground.add(m);
+        }),
+      )
+      ..add(
+        _messaging.onOpened.listen((m) {
+          debugPrint(
+            '[push] opened message received '
+            '(id ${m.data['notification_id'] ?? '(none)'})',
+          );
+          _opened.add(m);
+        }),
+      );
     try {
       final initial = await _messaging.initialMessage();
       if (initial != null) _opened.add(initial);

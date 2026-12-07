@@ -214,11 +214,22 @@ class _ForegroundPushOverlayState extends State<ForegroundPushOverlay> {
             end: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(Spacing.sm),
-                child: _BannerCard(
-                  push: push,
-                  onTap: () => _open(push),
-                  onClose: _hide,
+                // A little below the top edge of the screen.
+                padding: const EdgeInsets.fromLTRB(
+                  Spacing.md,
+                  Spacing.xl,
+                  Spacing.md,
+                  Spacing.sm,
+                ),
+                // Swipe it to either side to send it away.
+                child: Dismissible(
+                  key: ObjectKey(push),
+                  onDismissed: (_) => _hide(),
+                  child: _BannerCard(
+                    push: push,
+                    onTap: () => _open(push),
+                    onClose: _hide,
+                  ),
                 ),
               ),
             ),
@@ -246,20 +257,29 @@ class _BannerCard extends StatelessWidget {
     final title = push.message.title ?? '';
     final body = push.message.body ?? '';
     return Material(
-      elevation: 6,
+      elevation: 10,
+      shadowColor: Colors.black45,
       color: c.surface,
       borderRadius: BorderRadius.circular(Radii.lg),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: Spacing.md,
-            vertical: Spacing.sm,
+            horizontal: Spacing.lg,
+            vertical: Spacing.lg,
           ),
           child: Row(
             children: [
-              Icon(Icons.notifications, color: c.accent),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.notifications, color: c.accent, size: 26),
+              ),
               const SizedBox(width: Spacing.md),
               Expanded(
                 child: Column(
@@ -276,9 +296,9 @@ class _BannerCard extends StatelessWidget {
                     if (body.isNotEmpty)
                       Text(
                         body,
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.bodySmall,
+                        style: theme.bodyMedium,
                       ),
                   ],
                 ),

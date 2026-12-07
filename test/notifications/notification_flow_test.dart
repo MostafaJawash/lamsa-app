@@ -252,6 +252,32 @@ void main() {
       expect(find.text('في الطريق إليك'), findsNothing); // the banner left
     });
 
+    testWidgets('one simulated push: banner, immediate badge and live inbox row', (tester) async {
+      final p = makePush(permission: PushPermission.granted);
+      await p.push.init();
+      final api = FakeNotificationsApi([notif(123), notif(1, read: true)]);
+      final f = await AppFlow.launch(tester, notifications: api, push: p.push);
+      expect(accountBadge(tester), '1');
+      await f.open(tester, Routes.notifications);
+      expect(find.text('تم شحن طلبك #123'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dot-124-unread')), findsNothing);
+
+      // The backend already has the row when the push goes out.
+      api.all = [notif(124, title: 'وصل طلبك', body: 'تم التسليم'), ...api.all];
+      p.fcm.messageController.add(pushOf(id: '124', title: 'وصل طلبك', body: 'تم التسليم'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('تم التسليم'), findsWidgets); // the banner
+      expect(isUnread(tester, 124), isTrue); // the row, live, no refresh
+
+      // The reconcile fetched page 1 again: the backend's row, once.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('وصل طلبك #124'), findsOneWidget);
+      expect(find.byKey(const ValueKey('dot-124-unread')), findsOneWidget);
+      expect(f.deps.unread.state, 2); // both unread ones, matching the backend
+    });
+
     testWidgets('the banner goes away by itself and can be closed', (tester) async {
       final p = makePush(permission: PushPermission.granted);
       await p.push.init();

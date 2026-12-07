@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lamsa_app/core/errors/api_error.dart';
 import 'package:lamsa_app/features/notifications/cubit/unread_cubit.dart';
 import 'package:lamsa_app/features/notifications/data/notification_models.dart';
 import 'package:lamsa_app/features/notifications/data/notifications_api.dart';
+import 'package:lamsa_app/features/notifications/data/push_coordinator.dart';
 
 enum InboxLoad { loading, ready, failed }
 
@@ -64,11 +67,64 @@ final class InboxState extends Equatable {
 /// The notification inbox: newest first, infinite scroll, mark one / all read.
 /// Every change also feeds the shared badge ([UnreadCubit]).
 final class InboxCubit extends Cubit<InboxState> {
-  InboxCubit(this._api, this._badge) : super(const InboxState());
+  /// [pushes] are the foreground pushes the app accepts (see
+  /// `PushCoordinator.incoming`): while this cubit is alive (the inbox is
+  /// open) each one appears at the top of the list at once, then the first
+  /// page is fetched again to replace it with the backend's own row.
+  InboxCubit(this._api, this._badge, {Stream<ForegroundPush>? pushes})
+      : super(const InboxState()) {
+    _pushes = pushes?.listen(_onPush);
+  }
 
   final NotificationsApi _api;
   final UnreadCubit _badge;
+  StreamSubscription<ForegroundPush>? _pushes;
   int _token = 0;
+
+  void _onPush(ForegroundPush push) {
+    final id = push.link.inboxId;
+    if (id == null || isClosed) return; // a test push has no inbox row
+    switch (state.status) {
+      case InboxLoad.loading:
+        return; // the load in flight (or the next one) brings it
+      case InboxLoad.failed:
+        unawaited(load());
+        return;
+      case InboxLoad.ready:
+        break;
+    }
+    if (!state.items.any((n) => n.id == id)) {
+      final link = push.link;
+      final linkType = link.linkType;
+      emit(
+        state.copyWith(
+          items: [
+            AppNotification(
+              id: id,
+              type: link.type,
+              title: push.message.title ?? '',
+              body: push.message.body ?? '',
+              sentAt: DateTime.now().toUtc(),
+              link: linkType == 'none'
+                  ? const NotificationLink()
+                  : NotificationLink(type: linkType, value: link.linkValue),
+              orderId: link.orderId,
+            ),
+            ...state.items,
+          ],
+          total: state.total + 1,
+          unread: state.unread + 1,
+        ),
+      );
+    }
+    unawaited(load(refresh: true));
+  }
+
+  @override
+  Future<void> close() async {
+    await _pushes?.cancel();
+    return super.close();
+  }
 
   Future<void> load({bool refresh = false}) async {
     final token = ++_token;
