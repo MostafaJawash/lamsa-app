@@ -18,10 +18,11 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         Spacing.pageGutter,
         Spacing.xl,
-        Spacing.pageGutter,
+        // With an action, it sits closer to the screen edge than the cards.
+        onMore != null && moreLabel != null ? Spacing.xs + 2 : Spacing.pageGutter,
         Spacing.sm,
       ),
       child: Row(
@@ -30,13 +31,18 @@ class SectionHeader extends StatelessWidget {
           if (onMore != null && moreLabel != null)
             TextButton(
               onPressed: onMore,
+              // No padding on the outer side: the label and arrow sit at the
+              // page gutter, as far from the title as the screen allows.
+              style: TextButton.styleFrom(
+                padding: const EdgeInsetsDirectional.only(start: Spacing.sm),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(moreLabel!),
                   const SizedBox(width: Spacing.xs),
-                  // Forward in this RTL app, like the account menu rows.
-                  const Icon(Icons.chevron_left, size: 18),
+                  // Points right (>), away from the label.
+                  const Icon(Icons.chevron_right, size: 18),
                 ],
               ),
             ),

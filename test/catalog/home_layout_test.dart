@@ -193,7 +193,7 @@ void main() {
           final button = find.ancestor(
               of: find.byWidget(e.widget), matching: find.byType(TextButton));
           final chevron = find.descendant(
-              of: button, matching: find.byIcon(Icons.chevron_left));
+              of: button, matching: find.byIcon(Icons.chevron_right));
           expect(chevron, findsOneWidget);
           // RTL: the chevron sits after (left of) the text.
           expect(tester.getCenter(chevron).dx,
