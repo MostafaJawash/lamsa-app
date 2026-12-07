@@ -25,6 +25,7 @@ import 'package:lamsa_app/features/catalog/presentation/categories_screen.dart'
 import 'package:lamsa_app/features/catalog/presentation/try_color_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/product_card_view.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/round_thumb.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/sections.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/variant_pickers.dart';
 import 'package:lamsa_app/features/favorites/presentation/favorite_button.dart';
@@ -225,7 +226,16 @@ class _LoadedState extends State<_Loaded> {
                   padding: const EdgeInsets.only(top: Spacing.sm),
                   child: OutlinedButton.icon(
                     key: const ValueKey('try-color'),
-                    onPressed: () => startTryColor(context, shade),
+                    onPressed: () => startTryColor(
+                      context,
+                      shades: tryOnShades(product),
+                      initial: shade,
+                      shareText: tryOnShareText(
+                        product,
+                        variant,
+                        siteUrl: AppEnv.siteUrl,
+                      ),
+                    ),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text(Strings.tryColor),
                   ),
@@ -282,7 +292,7 @@ class ProductGallery extends StatefulWidget {
   final ImageUrls? fallback;
 
   /// Thumbnail diameter and its gap from the image's bottom edge.
-  static const thumbSize = 40.0;
+  static const thumbSize = RoundThumb.diameter;
   static const thumbInset = 12.0;
   static const arrowSize = 40.0;
 
@@ -390,17 +400,8 @@ class _ProductGalleryState extends State<ProductGallery> {
                         itemBuilder: (_, i) => GestureDetector(
                           key: ValueKey('thumb-$i'),
                           onTap: () => _go(i),
-                          child: Container(
-                            width: ProductGallery.thumbSize,
-                            height: ProductGallery.thumbSize,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: i == _page ? c.accent : c.surface,
-                                width: i == _page ? 2 : 1.5,
-                              ),
-                            ),
-                            clipBehavior: Clip.antiAlias,
+                          child: RoundThumb(
+                            selected: i == _page,
                             child: CatalogImage(urls: urls[i]),
                           ),
                         ),

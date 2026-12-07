@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Color, Offset;
+import 'dart:ui' show Color, Offset, Size;
 
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 
@@ -11,6 +11,13 @@ final class TryOnShade {
   final String hex;
 
   Color get color => parseHex(hex)!;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TryOnShade && other.name == name && other.hex == hex;
+
+  @override
+  int get hashCode => Object.hash(name, hex);
 }
 
 /// `#RRGGBB` / `#RGB` to an opaque color; null when malformed.
@@ -44,6 +51,35 @@ TryOnShade? tryOnShade(ProductDetail product, Variant? variant) {
   return null;
 }
 
+/// Every color of the product the shopper can try, in display order and
+/// without repeats: the color option's values with a valid hex, or the
+/// swatches when there are no variants. Stock does not matter for trying.
+List<TryOnShade> tryOnShades(ProductDetail product) {
+  final hasColorOption = product.variantOptions.any(
+    (o) => o.type == OptionType.color,
+  );
+  final shades = <TryOnShade>[];
+  void add(String name, String? hex) {
+    if (parseHex(hex) == null) return;
+    final shade = TryOnShade(name: name, hex: hex!);
+    if (!shades.contains(shade)) shades.add(shade);
+  }
+
+  if (hasColorOption) {
+    for (final o in product.variantOptions) {
+      if (o.type != OptionType.color) continue;
+      for (final v in o.values) {
+        add(v.value, v.hex);
+      }
+    }
+  } else {
+    for (final s in product.swatches) {
+      add(s.name, s.hex);
+    }
+  }
+  return shades;
+}
+
 /// Where the shade "sticker" sits on the photo: [center] in 0..1 of the photo
 /// box, [scale] relative to its default size, [rotation] in radians.
 final class StickerPose {
@@ -52,6 +88,20 @@ final class StickerPose {
     this.scale = 1,
     this.rotation = 0,
   });
+
+  /// The default place of the [n]th stripe: the first in the middle, the next
+  /// ones above and below it, so stripes line up side by side without
+  /// covering each other. Beyond seven they start a new column.
+  factory StickerPose.slot(int n) {
+    final row = _rowOffsets[n % _rowOffsets.length];
+    final column = n ~/ _rowOffsets.length;
+    return StickerPose(
+      center: Offset(0.5 + 0.1 * column, 0.5 + _rowGap * row),
+    );
+  }
+
+  static const _rowOffsets = [0, -1, 1, -2, 2, -3, 3];
+  static const _rowGap = 0.13;
 
   static const minScale = 0.3;
   static const maxScale = 4.0;
@@ -99,4 +149,78 @@ final class StickerPose {
 
   @override
   int get hashCode => Object.hash(center, scale, rotation);
+}
+
+/// One colored stripe on the photo. [slot] is its default place
+/// ([StickerPose.slot]), which "reset" goes back to.
+final class Stripe {
+  const Stripe({required this.shade, required this.slot, required this.pose});
+
+  Stripe.inSlot(TryOnShade shade, int slot)
+      : this(shade: shade, slot: slot, pose: StickerPose.slot(slot));
+
+  final TryOnShade shade;
+  final int slot;
+  final StickerPose pose;
+
+  Stripe withPose(StickerPose pose) =>
+      Stripe(shade: shade, slot: slot, pose: pose);
+
+  Stripe reset() => withPose(StickerPose.slot(slot));
+
+  @override
+  bool operator ==(Object other) =>
+      other is Stripe &&
+      other.shade == shade &&
+      other.slot == slot &&
+      other.pose == pose;
+
+  @override
+  int get hashCode => Object.hash(shade, slot, pose);
+}
+
+/// The stripe's size at scale 1, as shares of the photo's width: 36% long and
+/// 7% thick (about 5:1), like a swatch stroke.
+const stripeHalfLength = 0.18;
+const stripeHalfThickness = 0.035;
+
+/// The lowest default slot no stripe uses yet.
+int freeSlot(Iterable<Stripe> stripes) {
+  final used = {for (final s in stripes) s.slot};
+  var n = 0;
+  while (used.contains(n)) {
+    n++;
+  }
+  return n;
+}
+
+/// Whether [point] (in pixels of a photo box of [size]) is on [pose]'s stripe,
+/// with [slop] extra pixels all around since a stripe is thin for a finger.
+bool stripeContains(
+  StickerPose pose,
+  Offset point,
+  Size size, {
+  double slop = 0,
+}) {
+  final d = point -
+      Offset(pose.center.dx * size.width, pose.center.dy * size.height);
+  final cosA = math.cos(-pose.rotation);
+  final sinA = math.sin(-pose.rotation);
+  final lx = d.dx * cosA - d.dy * sinA;
+  final ly = d.dx * sinA + d.dy * cosA;
+  return lx.abs() <= stripeHalfLength * size.width * pose.scale + slop &&
+      ly.abs() <= stripeHalfThickness * size.width * pose.scale + slop;
+}
+
+/// The topmost (last drawn) stripe under [point], or null.
+int? stripeAt(
+  List<Stripe> stripes,
+  Offset point,
+  Size size, {
+  double slop = 0,
+}) {
+  for (var i = stripes.length - 1; i >= 0; i--) {
+    if (stripeContains(stripes[i].pose, point, size, slop: slop)) return i;
+  }
+  return null;
 }

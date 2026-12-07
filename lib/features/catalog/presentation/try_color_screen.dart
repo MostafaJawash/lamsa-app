@@ -2,25 +2,42 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:flutter/material.dart';
 import 'package:lamsa_app/core/platform/photo_capture.dart';
+import 'package:lamsa_app/core/platform/share_service.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
 import 'package:lamsa_app/core/widgets/app_messenger.dart';
 import 'package:lamsa_app/features/catalog/data/try_on.dart';
+import 'package:lamsa_app/features/catalog/presentation/widgets/round_thumb.dart';
 
 /// Opens the camera and, once the shopper has a photo, the try-on screen.
 /// Does nothing more when they cancel; says why when the camera is not
 /// available (permission refused, no camera).
-Future<void> startTryColor(BuildContext context, TryOnShade shade) async {
+///
+/// [shades] are the colors the shopper can add as stripes, [initial] the one
+/// they came with (placed first), and [shareText] goes with the photo when
+/// they share the result.
+Future<void> startTryColor(
+  BuildContext context, {
+  required List<TryOnShade> shades,
+  required TryOnShade initial,
+  String shareText = '',
+}) async {
   final navigator = Navigator.of(context);
   final result = await PhotoCapture.take();
   final bytes = result.bytes;
   if (bytes != null) {
     await navigator.push<void>(
       MaterialPageRoute(
-        builder: (_) => TryColorScreen(photo: bytes, shade: shade),
+        builder: (_) => TryColorScreen(
+          photo: bytes,
+          shades: shades,
+          initial: initial,
+          shareText: shareText,
+        ),
       ),
     );
     return;
@@ -37,14 +54,29 @@ void showCaptureError(PhotoCaptureError? error) {
   );
 }
 
-/// The shopper's photo with the shade painted on it as a "sticker" they
-/// place by hand (drag, pinch, twist, or the buttons). Nothing is detected:
-/// the color goes exactly where they put it.
+/// The shopper's photo with colored stripes painted on it, placed by hand
+/// (drag, pinch, twist, or the buttons). One stripe per color of the product,
+/// added from the swatch row, each moved, sized and removed on its own.
+/// Nothing is detected: a stripe goes exactly where the shopper puts it.
 class TryColorScreen extends StatefulWidget {
-  const TryColorScreen({required this.photo, required this.shade, super.key});
+  const TryColorScreen({
+    required this.photo,
+    required this.shades,
+    required this.initial,
+    this.shareText = '',
+    super.key,
+  });
 
   final Uint8List photo;
-  final TryOnShade shade;
+
+  /// The colors offered in the swatch row.
+  final List<TryOnShade> shades;
+
+  /// The color whose stripe is on the photo from the start.
+  final TryOnShade initial;
+
+  /// The message shared together with the photo.
+  final String shareText;
 
   @override
   State<TryColorScreen> createState() => _TryColorScreenState();
@@ -53,18 +85,27 @@ class TryColorScreen extends StatefulWidget {
 class _TryColorScreenState extends State<TryColorScreen> {
   late Uint8List _photo = widget.photo;
   late Future<ui.Image> _image = _decode(_photo);
-  StickerPose _pose = const StickerPose();
+  ui.Image? _decoded;
 
-  // The pose and focal point when the current gesture began.
+  late List<Stripe> _stripes = [Stripe.inSlot(widget.initial, 0)];
+  int? _selected = 0;
+  bool _sharing = false;
+
+  // The pose when the current gesture began.
   StickerPose _start = const StickerPose();
   Offset _startFocal = Offset.zero;
 
   static const _step = 1.15;
   static const _turn = math.pi / 12;
 
+  /// Extra touch area around a thin stripe, in pixels.
+  static const _slop = 20.0;
+  static const _badge = 28.0;
+
   Future<ui.Image> _decode(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
+    if (mounted && bytes == _photo) setState(() => _decoded = frame.image);
     return frame.image;
   }
 
@@ -75,24 +116,86 @@ class _TryColorScreenState extends State<TryColorScreen> {
     if (bytes == null) return showCaptureError(result.error);
     setState(() {
       _photo = bytes;
+      _decoded = null;
       _image = _decode(bytes);
-      _pose = const StickerPose();
+      // The stripes stay, back in their default places on the new photo.
+      _stripes = [for (final s in _stripes) s.reset()];
     });
   }
 
-  void _adjust({double scale = 1, double rotate = 0}) => setState(
-        () => _pose = _pose.copyWith(
-          scale: _pose.scale * scale,
-          rotation: _pose.rotation + rotate,
+  /// A shade already on the photo is only selected; else its stripe is added.
+  void _addOrSelect(TryOnShade shade) {
+    final i = _stripes.indexWhere((s) => s.shade == shade);
+    setState(() {
+      if (i >= 0) {
+        _selected = i;
+      } else {
+        _stripes = [..._stripes, Stripe.inSlot(shade, freeSlot(_stripes))];
+        _selected = _stripes.length - 1;
+      }
+    });
+  }
+
+  void _remove(int index) => setState(() {
+        _stripes = [..._stripes]..removeAt(index);
+        _selected = _stripes.isEmpty ? null : math.min(index, _stripes.length - 1);
+      });
+
+  void _poseSelected(StickerPose Function(StickerPose) change) {
+    final i = _selected;
+    if (i == null) return;
+    setState(() {
+      _stripes = [..._stripes];
+      _stripes[i] = _stripes[i].withPose(change(_stripes[i].pose));
+    });
+  }
+
+  void _adjust({double scale = 1, double rotate = 0}) => _poseSelected(
+        (p) => p.copyWith(
+          scale: p.scale * scale,
+          rotation: p.rotation + rotate,
         ),
       );
+
+  Future<void> _share(BuildContext context) async {
+    final image = _decoded;
+    if (image == null || _sharing) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() => _sharing = true);
+    var ok = false;
+    try {
+      final png = await renderTryOnPng(image, _stripes);
+      ok = await ShareService.shareImage(widget.shareText, png, origin: origin);
+    } on Object catch (e) {
+      debugPrint('[try-on] could not render the photo: $e');
+    }
+    if (mounted) setState(() => _sharing = false);
+    if (!ok) showToast(Strings.tryShareFailed);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.lamsa;
     final text = Theme.of(context).textTheme;
+    final has = _selected != null;
     return Scaffold(
-      appBar: AppBar(title: Text(Strings.tryTitle(widget.shade.name))),
+      appBar: AppBar(
+        title: Text(Strings.tryTitle(widget.initial.name)),
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              key: const ValueKey('try-share'),
+              tooltip: Strings.tryShare,
+              icon: const Icon(Icons.ios_share),
+              onPressed:
+                  _decoded == null || _sharing ? null : () => _share(context),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -115,6 +218,13 @@ class _TryColorScreenState extends State<TryColorScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: Spacing.sm),
+            _ShadeTray(
+              shades: widget.shades,
+              onPhoto: {for (final s in _stripes) s.shade},
+              selected: has ? _stripes[_selected!].shade : null,
+              onTap: _addOrSelect,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Spacing.pageGutter,
@@ -135,31 +245,33 @@ class _TryColorScreenState extends State<TryColorScreen> {
                   key: const ValueKey('try-smaller'),
                   tooltip: Strings.trySmaller,
                   icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () => _adjust(scale: 1 / _step),
+                  onPressed: has ? () => _adjust(scale: 1 / _step) : null,
                 ),
                 IconButton(
                   key: const ValueKey('try-bigger'),
                   tooltip: Strings.tryBigger,
                   icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () => _adjust(scale: _step),
+                  onPressed: has ? () => _adjust(scale: _step) : null,
                 ),
                 IconButton(
                   key: const ValueKey('try-rotate-left'),
                   tooltip: Strings.tryRotateLeft,
                   icon: const Icon(Icons.rotate_left),
-                  onPressed: () => _adjust(rotate: -_turn),
+                  onPressed: has ? () => _adjust(rotate: -_turn) : null,
                 ),
                 IconButton(
                   key: const ValueKey('try-rotate-right'),
                   tooltip: Strings.tryRotateRight,
                   icon: const Icon(Icons.rotate_right),
-                  onPressed: () => _adjust(rotate: _turn),
+                  onPressed: has ? () => _adjust(rotate: _turn) : null,
                 ),
                 IconButton(
                   key: const ValueKey('try-reset'),
                   tooltip: Strings.tryReset,
                   icon: const Icon(Icons.restart_alt),
-                  onPressed: () => setState(() => _pose = const StickerPose()),
+                  onPressed: has
+                      ? () => _poseSelected((_) => StickerPose.slot(_stripes[_selected!].slot))
+                      : null,
                 ),
                 IconButton(
                   key: const ValueKey('try-retake'),
@@ -189,65 +301,177 @@ class _TryColorScreenState extends State<TryColorScreen> {
         builder: (context, box) {
           final size = box.biggest;
           Offset norm(Offset p) => Offset(p.dx / size.width, p.dy / size.height);
-          return GestureDetector(
-            key: const ValueKey('try-canvas'),
-            behavior: HitTestBehavior.opaque,
-            onScaleStart: (d) {
-              _start = _pose;
-              _startFocal = d.localFocalPoint;
-            },
-            onScaleUpdate: (d) => setState(
-              () => _pose = _start.gesture(
-                focalDelta: norm(d.localFocalPoint - _startFocal),
-                scaleFactor: d.scale,
-                rotationDelta: d.rotation,
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('try-canvas'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) {
+                    final hit =
+                        stripeAt(_stripes, d.localPosition, size, slop: _slop);
+                    if (hit != null) setState(() => _selected = hit);
+                  },
+                  onScaleStart: (d) {
+                    // Touching a stripe selects it; touching elsewhere keeps
+                    // the current one.
+                    final hit =
+                        stripeAt(_stripes, d.localFocalPoint, size, slop: _slop);
+                    if (hit != null) setState(() => _selected = hit);
+                    final i = _selected;
+                    if (i != null) _start = _stripes[i].pose;
+                    _startFocal = d.localFocalPoint;
+                  },
+                  onScaleUpdate: (d) {
+                    if (_selected == null) return;
+                    final base = _start;
+                    _poseSelected(
+                      (_) => base.gesture(
+                        focalDelta: norm(d.localFocalPoint - _startFocal),
+                        scaleFactor: d.scale,
+                        rotationDelta: d.rotation,
+                      ),
+                    );
+                  },
+                  child: CustomPaint(
+                    key: const ValueKey('try-painter'),
+                    size: size,
+                    painter: TryOnPainter(
+                      image: image,
+                      stripes: _stripes,
+                      selected: _selected,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: CustomPaint(
-              key: const ValueKey('try-painter'),
-              size: size,
-              painter: TryOnPainter(
-                image: image,
-                color: widget.shade.color,
-                pose: _pose,
-              ),
-            ),
+              if (_selected case final i?) _removeBadge(i, size),
+            ],
           );
         },
       ),
     );
   }
+
+  /// The ✕ at the end of the selected stripe: removes just that stripe.
+  Widget _removeBadge(int index, Size size) {
+    final pose = _stripes[index].pose;
+    final reach = stripeHalfLength * size.width * pose.scale;
+    final end = Offset(
+      pose.center.dx * size.width + reach * math.cos(pose.rotation),
+      pose.center.dy * size.height + reach * math.sin(pose.rotation),
+    );
+    final left = (end.dx - _badge / 2).clamp(0.0, size.width - _badge);
+    final top = (end.dy - _badge / 2).clamp(0.0, size.height - _badge);
+    return Positioned(
+      left: left,
+      top: top,
+      child: SizedBox.square(
+        dimension: _badge,
+        child: IconButton.filled(
+          key: const ValueKey('stripe-remove'),
+          tooltip: Strings.tryRemoveStripe,
+          padding: EdgeInsets.zero,
+          iconSize: 16,
+          onPressed: () => _remove(index),
+          icon: const Icon(Icons.close),
+        ),
+      ),
+    );
+  }
 }
 
-/// Paints the photo, then the shade smear over it. The smear is drawn with
-/// `multiply` and some transparency so the skin's texture shows through,
-/// the way a swatch on a hand looks.
+/// The circular swatches under the photo, styled like the gallery's round
+/// thumbnails. Tapping one adds that color's stripe (or selects it when it is
+/// already on the photo); a check marks the colors on the photo.
+class _ShadeTray extends StatelessWidget {
+  const _ShadeTray({
+    required this.shades,
+    required this.onPhoto,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final List<TryOnShade> shades;
+  final Set<TryOnShade> onPhoto;
+  final TryOnShade? selected;
+  final ValueChanged<TryOnShade> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+      child: ThumbPill(
+        key: const ValueKey('shade-tray'),
+        child: SizedBox(
+          height: RoundThumb.diameter,
+          child: ListView.separated(
+            shrinkWrap: true,
+            scrollDirection: Axis.horizontal,
+            itemCount: shades.length,
+            separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
+            itemBuilder: (_, i) {
+              final shade = shades[i];
+              final color = shade.color;
+              return Tooltip(
+                message: Strings.tryAddColor(shade.name),
+                child: GestureDetector(
+                  key: ValueKey('shade-${shade.name}'),
+                  onTap: () => onTap(shade),
+                  child: RoundThumb(
+                    selected: shade == selected,
+                    child: ColoredBox(
+                      color: color,
+                      child: onPhoto.contains(shade)
+                          ? Icon(
+                              Icons.check,
+                              size: 20,
+                              color: color.computeLuminance() > .5
+                                  ? Colors.black87
+                                  : Colors.white,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Paints the photo, then every stripe over it. A stripe is drawn with
+/// `multiply` and some transparency so the skin's texture shows through, the
+/// way a swatch on a hand looks. The [selected] stripe gets an outline, which
+/// is only for the screen: the shared image is rendered without one.
 class TryOnPainter extends CustomPainter {
   const TryOnPainter({
     required this.image,
-    required this.color,
-    required this.pose,
+    required this.stripes,
+    this.selected,
   });
 
   final ui.Image image;
-  final Color color;
-  final StickerPose pose;
+  final List<Stripe> stripes;
+  final int? selected;
 
-  /// Half-width of the smear at scale 1, as a share of the photo's width.
-  static const baseRadius = 0.16;
   static const opacity = 0.8;
 
-  /// The smear: a soft, slightly lopsided elongated blob around the origin,
-  /// [radius] pixels wide at its widest.
-  static Path blob(double radius) {
-    final w = radius;
-    final h = radius * 0.62;
+  /// A swatch stroke around the origin: a long thin capsule, [halfLength]
+  /// pixels from the middle to each tip and [halfThickness] to each side.
+  static Path stripe(double halfLength, double halfThickness) {
+    final l = halfLength;
+    final t = halfThickness;
     return Path()
-      ..moveTo(-w, 0)
-      ..cubicTo(-w, -h * 1.15, -w * 0.35, -h * 1.25, w * 0.1, -h)
-      ..cubicTo(w * 0.7, -h * 0.8, w, -h * 0.4, w, 0.05 * h)
-      ..cubicTo(w * 0.95, h * 0.9, w * 0.35, h * 1.1, -w * 0.2, h * 0.95)
-      ..cubicTo(-w * 0.8, h * 0.85, -w, h * 0.5, -w, 0)
+      ..moveTo(-l, 0)
+      ..cubicTo(-l, -t * 0.75, -l * 0.8, -t, -l * 0.45, -t)
+      ..lineTo(l * 0.45, -t)
+      ..cubicTo(l * 0.8, -t, l, -t * 0.75, l, 0)
+      ..cubicTo(l, t * 0.75, l * 0.8, t, l * 0.45, t)
+      ..lineTo(-l * 0.45, t)
+      ..cubicTo(-l * 0.8, t, -l, t * 0.75, -l, 0)
       ..close();
   }
 
@@ -259,23 +483,68 @@ class TryOnPainter extends CustomPainter {
       Offset.zero & size,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    canvas
-      ..save()
-      ..translate(pose.center.dx * size.width, pose.center.dy * size.height)
-      ..rotate(pose.rotation)
-      ..scale(pose.scale);
-    canvas.drawPath(
-      blob(size.width * baseRadius),
-      Paint()
-        ..color = color.withValues(alpha: opacity)
-        ..blendMode = BlendMode.multiply
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5)
-        ..isAntiAlias = true,
+    final path = stripe(
+      size.width * stripeHalfLength,
+      size.width * stripeHalfThickness,
     );
-    canvas.restore();
+    // The edge softness scales with the photo, so a large render looks the
+    // same as the screen.
+    final blur = size.width * 0.004;
+    for (var i = 0; i < stripes.length; i++) {
+      final s = stripes[i];
+      canvas
+        ..save()
+        ..translate(
+          s.pose.center.dx * size.width,
+          s.pose.center.dy * size.height,
+        )
+        ..rotate(s.pose.rotation)
+        ..scale(s.pose.scale);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = s.shade.color.withValues(alpha: opacity)
+          ..blendMode = BlendMode.multiply
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur)
+          ..isAntiAlias = true,
+      );
+      if (i == selected) {
+        canvas
+          ..drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4 / s.pose.scale
+              ..color = Colors.black26,
+          )
+          ..drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2 / s.pose.scale
+              ..color = Colors.white,
+          );
+      }
+      canvas.restore();
+    }
   }
 
   @override
   bool shouldRepaint(TryOnPainter old) =>
-      old.image != image || old.color != color || old.pose != pose;
+      old.image != image ||
+      old.selected != selected ||
+      !listEquals(old.stripes, stripes);
+}
+
+/// The photo with its stripes (and no selection outline) as PNG bytes, at the
+/// photo's own resolution: what gets shared.
+Future<Uint8List> renderTryOnPng(ui.Image image, List<Stripe> stripes) async {
+  final size = Size(image.width.toDouble(), image.height.toDouble());
+  final recorder = ui.PictureRecorder();
+  TryOnPainter(image: image, stripes: stripes).paint(Canvas(recorder), size);
+  final picture = recorder.endRecording();
+  final rendered = await picture.toImage(image.width, image.height);
+  final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
+  if (data == null) throw StateError('could not encode the photo');
+  return data.buffer.asUint8List();
 }

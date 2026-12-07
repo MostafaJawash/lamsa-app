@@ -510,6 +510,11 @@ abstract final class Strings {
   static const tryCameraDenied =
       'لم نتمكن من فتح الكاميرا. اسمح للتطبيق باستخدامها من إعدادات الجهاز.';
   static const tryCameraUnavailable = 'الكاميرا غير متاحة حاليًا';
+  static const tryShare = 'مشاركة الصورة والتفاصيل';
+  static const tryShareFailed = 'تعذّر تجهيز الصورة للمشاركة';
+  static const tryRemoveStripe = 'إزالة هذا اللون من الصورة';
+  static String tryAddColor(String name) => 'إضافة اللون: $name';
+  static String shareColors(List<String> names) => 'الألوان: ${names.join('، ')}';
   static const tryPhotoBroken = 'تعذّر قراءة الصورة، جرّب تصويرها من جديد.';
   static const productTabDescription = 'الوصف';
   static const productTabDetails = 'التفاصيل';
