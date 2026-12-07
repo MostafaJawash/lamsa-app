@@ -21,7 +21,37 @@ abstract final class AppEnv {
   /// sharing then carries only the product name and price.
   static const _siteUrl = String.fromEnvironment('SITE_URL');
 
-  static String get siteUrl => _siteUrl.trim().replaceAll(RegExp(r'/+$'), '');
+  /// Placeholder links used in shared messages until the real ones exist
+  /// (replace them by passing the dart-defines, or edit them here).
+  static const placeholderSiteUrl = 'https://lamsa.example';
+  static const placeholderAppUrl = 'https://lamsa.example/app';
+  static const placeholderInstagramUrl = 'https://instagram.com/lamsa.example';
+  static const placeholderFacebookUrl = 'https://facebook.com/lamsa.example';
+
+  static String get siteUrl {
+    final v = _siteUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return v.isEmpty ? placeholderSiteUrl : v;
+  }
+
+  /// Where to get the mobile app (store page).
+  static const _appUrl = String.fromEnvironment('APP_URL');
+
+  static String get appUrl =>
+      _appUrl.trim().isEmpty ? placeholderAppUrl : _appUrl.trim();
+
+  /// Store social pages, added to the footer of shared products. Empty until
+  /// they exist; an empty one is simply left out (lamsa-web's
+  /// `NEXT_PUBLIC_INSTAGRAM_URL` / `NEXT_PUBLIC_FACEBOOK_URL`).
+  static const _instagramUrl = String.fromEnvironment('INSTAGRAM_URL');
+  static const _facebookUrl = String.fromEnvironment('FACEBOOK_URL');
+
+  static String get instagramUrl => _instagramUrl.trim().isEmpty
+      ? placeholderInstagramUrl
+      : _instagramUrl.trim();
+
+  static String get facebookUrl => _facebookUrl.trim().isEmpty
+      ? placeholderFacebookUrl
+      : _facebookUrl.trim();
 
   static const apiPrefix = '/api/v1';
 

@@ -134,10 +134,10 @@ void main() {
       final image = tester.getRect(find.byType(PageView));
       for (var i = 0; i < 4; i++) {
         final finder = find.byKey(ValueKey('thumb-$i'));
-        final box = tester.widget<Container>(
-          find.descendant(of: finder, matching: find.byType(Container)).first,
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(of: finder, matching: find.byType(DecoratedBox)).first,
         );
-        expect((box.decoration! as BoxDecoration).shape, BoxShape.circle);
+        expect((box.decoration as BoxDecoration).shape, BoxShape.circle);
         final r = tester.getRect(finder);
         expect(r.width, ProductGallery.thumbSize);
         expect(r.height, ProductGallery.thumbSize); // round, not oval
@@ -157,13 +157,13 @@ void main() {
         (tester) async {
       await pumpGallery(tester, 4);
       Color ring(int i) {
-        final c = tester.widget<Container>(
+        final c = tester.widget<DecoratedBox>(
           find.descendant(
             of: find.byKey(ValueKey('thumb-$i')),
-            matching: find.byType(Container),
+            matching: find.byType(DecoratedBox),
           ).first,
         );
-        return ((c.decoration! as BoxDecoration).border! as Border).top.color;
+        return ((c.decoration as BoxDecoration).border! as Border).top.color;
       }
       final accent = Theme.of(tester.element(find.byType(ProductGallery))).colorScheme.primary;
       expect(ring(0), accent);

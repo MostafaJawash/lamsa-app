@@ -11,6 +11,7 @@ import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 import 'package:lamsa_app/core/theme/spacing.dart';
 import 'package:lamsa_app/core/widgets/app_messenger.dart';
 import 'package:lamsa_app/core/widgets/connection_error_view.dart';
+import 'package:lamsa_app/core/widgets/share_icon.dart';
 import 'package:lamsa_app/core/widgets/state_views.dart';
 import 'package:lamsa_app/features/cart/cubit/cart_cubit.dart';
 import 'package:lamsa_app/features/catalog/cubit/load_status.dart';
@@ -51,8 +52,19 @@ class ProductScreen extends StatelessWidget {
   }
 }
 
+/// The message every product share carries (see [productShareText]), with
+/// the store's configured website and social links.
+String _shareText(ProductDetail product, Variant? variant) => productShareText(
+      product,
+      variant,
+      siteUrl: AppEnv.siteUrl,
+      appUrl: AppEnv.appUrl,
+      instagramUrl: AppEnv.instagramUrl,
+      facebookUrl: AppEnv.facebookUrl,
+    );
+
 /// App bar share button: one action that opens the device's share sheet with
-/// the product's name, price and (once the site has a domain) its link.
+/// the product's message and its own picture.
 class _ShareAction extends StatelessWidget {
   const _ShareAction();
 
@@ -61,12 +73,10 @@ class _ShareAction extends StatelessWidget {
     final box = context.findRenderObject() as RenderBox?;
     final origin =
         box != null && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
-    final ok = await ShareService.share(
-      productShareText(
-        state.product!,
-        state.variant,
-        siteUrl: AppEnv.siteUrl,
-      ),
+    final product = state.product!;
+    final ok = await ShareService.shareProduct(
+      _shareText(product, state.variant),
+      shareImageUrl(product, state.variant),
       origin: origin,
     );
     if (!ok) showToast(Strings.productShareFailed);
@@ -82,7 +92,7 @@ class _ShareAction extends StatelessWidget {
           builder: (context) => IconButton(
             key: const ValueKey('product-share'),
             tooltip: Strings.productShare,
-            icon: const Icon(Icons.ios_share),
+            icon: const ShareIcon(),
             onPressed: ready ? () => _share(context, state) : null,
           ),
         );
@@ -230,11 +240,8 @@ class _LoadedState extends State<_Loaded> {
                       context,
                       shades: tryOnShades(product),
                       initial: shade,
-                      shareText: tryOnShareText(
-                        product,
-                        variant,
-                        siteUrl: AppEnv.siteUrl,
-                      ),
+                      shareText: _shareText(product, variant),
+                      shareImageUrl: shareImageUrl(product, variant),
                     ),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text(Strings.tryColor),

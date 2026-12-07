@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
 
-/// The round thumbnail of the product gallery: a 40 px circle with a thin
+/// The round thumbnail of the product gallery: a [size] px circle with a thin
 /// surface-colored border, or a 2 px accent one when [selected]. Shared so
 /// other pickers (the try-on swatches) look the same.
+///
+/// Always a true circle: the box is a fixed square (nothing a parent does can
+/// stretch it into a pill), the content is clipped to an oval, and the border
+/// is drawn over it.
 class RoundThumb extends StatelessWidget {
   const RoundThumb({
     required this.child,
@@ -14,6 +18,9 @@ class RoundThumb extends StatelessWidget {
 
   static const diameter = 40.0;
 
+  /// The circle's own box (a test handle: its width always equals its height).
+  static const circleKey = ValueKey('round-thumb-circle');
+
   final Widget child;
   final bool selected;
   final double size;
@@ -21,18 +28,22 @@ class RoundThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lamsa;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? c.accent : c.surface,
-          width: selected ? 2 : 1.5,
+    return UnconstrainedBox(
+      child: SizedBox.square(
+        key: circleKey,
+        dimension: size,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? c.accent : c.surface,
+              width: selected ? 2 : 1.5,
+            ),
+          ),
+          child: ClipOval(child: SizedBox.expand(child: child)),
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
     );
   }
 }

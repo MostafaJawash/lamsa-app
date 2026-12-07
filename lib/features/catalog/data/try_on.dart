@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'dart:ui' show Color, Offset, Size;
+import 'dart:ui' show Color, Offset, Path, Size;
+
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 
@@ -80,28 +82,15 @@ List<TryOnShade> tryOnShades(ProductDetail product) {
   return shades;
 }
 
-/// Where the shade "sticker" sits on the photo: [center] in 0..1 of the photo
-/// box, [scale] relative to its default size, [rotation] in radians.
+/// How a stroke sits on the photo: [center] in 0..1 of the photo box,
+/// [scale] relative to how it was painted, [rotation] in radians. The
+/// shopper changes it with drag, pinch and twist.
 final class StickerPose {
   const StickerPose({
     this.center = const Offset(0.5, 0.5),
     this.scale = 1,
     this.rotation = 0,
   });
-
-  /// The default place of the [n]th stripe: the first in the middle, the next
-  /// ones above and below it, so stripes line up side by side without
-  /// covering each other. Beyond seven they start a new column.
-  factory StickerPose.slot(int n) {
-    final row = _rowOffsets[n % _rowOffsets.length];
-    final column = n ~/ _rowOffsets.length;
-    return StickerPose(
-      center: Offset(0.5 + 0.1 * column, 0.5 + _rowGap * row),
-    );
-  }
-
-  static const _rowOffsets = [0, -1, 1, -2, 2, -3, 3];
-  static const _rowGap = 0.13;
 
   static const minScale = 0.3;
   static const maxScale = 4.0;
@@ -130,7 +119,7 @@ final class StickerPose {
         rotation: rotation + rotationDelta,
       );
 
-  /// Keeps the sticker's center on the photo, so it can never be lost.
+  /// Keeps the stroke's center on the photo, so it can never be lost.
   static Offset _clampCenter(Offset o) =>
       Offset(o.dx.clamp(0.0, 1.0), o.dy.clamp(0.0, 1.0));
 
@@ -151,76 +140,259 @@ final class StickerPose {
   int get hashCode => Object.hash(center, scale, rotation);
 }
 
-/// One colored stripe on the photo. [slot] is its default place
-/// ([StickerPose.slot]), which "reset" goes back to.
-final class Stripe {
-  const Stripe({required this.shade, required this.slot, required this.pose});
+// ---------------------------------------------------------------------------
+// Freehand strokes
+// ---------------------------------------------------------------------------
 
-  Stripe.inSlot(TryOnShade shade, int slot)
-      : this(shade: shade, slot: slot, pose: StickerPose.slot(slot));
+/// Half the stroke's thickness, as a share of the photo's width (7% thick).
+const strokeHalfWidth = 0.035;
 
-  final TryOnShade shade;
-  final int slot;
-  final StickerPose pose;
+/// A drag shorter than this (a share of the photo's width) is a tap, not a
+/// stroke.
+const minStrokeLength = 0.05;
 
-  Stripe withPose(StickerPose pose) =>
-      Stripe(shade: shade, slot: slot, pose: pose);
+/// Touch samples closer than this many pixels to the previous one are
+/// dropped, which keeps a stroke light and its smoothing steady.
+const strokeMinGap = 3.0;
 
-  Stripe reset() => withPose(StickerPose.slot(slot));
+double pathLength(List<Offset> points) {
+  var sum = 0.0;
+  for (var i = 1; i < points.length; i++) {
+    sum += (points[i] - points[i - 1]).distance;
+  }
+  return sum;
+}
+
+/// Turns raw finger samples into a smooth path: close samples dropped, then
+/// two rounds of corner cutting (Chaikin) that round off hand tremor while
+/// keeping both ends where the finger started and stopped.
+List<Offset> smoothStroke(List<Offset> raw, {double minGap = strokeMinGap}) {
+  final kept = <Offset>[];
+  for (final p in raw) {
+    if (kept.isEmpty || (p - kept.last).distance >= minGap) kept.add(p);
+  }
+  if (raw.length > 1 && kept.length == 1) kept.add(raw.last);
+  if (kept.length < 3) return kept;
+  if (kept.last != raw.last && (raw.last - kept.last).distance > 0) {
+    kept.add(raw.last);
+  }
+  var pts = kept;
+  for (var round = 0; round < 2; round++) {
+    final next = <Offset>[pts.first];
+    for (var i = 0; i < pts.length - 1; i++) {
+      final a = pts[i];
+      final b = pts[i + 1];
+      next
+        ..add(Offset.lerp(a, b, .25)!)
+        ..add(Offset.lerp(a, b, .75)!);
+    }
+    next.add(pts.last);
+    pts = next;
+  }
+  return pts;
+}
+
+/// The painted shape of a stroke: a ribbon [halfWidth] each side of [points]
+/// that narrows toward both tips (to 45%) and ends in round caps, like a
+/// swatch stroke. Drawn once as one filled shape, so it never darkens where
+/// it crosses itself.
+Path strokeOutline(List<Offset> points, double halfWidth) {
+  final n = points.length;
+  if (n < 2) return Path();
+  final cum = <double>[0];
+  for (var i = 1; i < n; i++) {
+    cum.add(cum.last + (points[i] - points[i - 1]).distance);
+  }
+  final total = cum.last;
+  double width(int i) {
+    final t = total == 0 ? 0.5 : cum[i] / total;
+    final edge = (math.min(t, 1 - t) / 0.18).clamp(0.0, 1.0);
+    return halfWidth * (0.45 + 0.55 * edge);
+  }
+
+  Offset tangent(int i) {
+    final d = points[math.min(n - 1, i + 1)] - points[math.max(0, i - 1)];
+    return d.distance == 0 ? const Offset(1, 0) : d / d.distance;
+  }
+
+  final left = <Offset>[];
+  final right = <Offset>[];
+  for (var i = 0; i < n; i++) {
+    final t = tangent(i);
+    final normal = Offset(-t.dy, t.dx);
+    left.add(points[i] + normal * width(i));
+    right.add(points[i] - normal * width(i));
+  }
+  // One closed outline: down the left side, around the far tip, back up the
+  // right side, around the near tip. The caps are half circles.
+  const capSteps = 8;
+  List<Offset> cap(Offset c, double r, Offset t, Offset n) => [
+        for (var k = 1; k < capSteps; k++)
+          c +
+              (n * math.cos(math.pi * k / capSteps) +
+                      t * math.sin(math.pi * k / capSteps)) *
+                  r,
+      ];
+  final tEnd = tangent(n - 1);
+  final tStart = tangent(0);
+  final outline = <Offset>[
+    ...left,
+    ...cap(points[n - 1], width(n - 1), tEnd, Offset(-tEnd.dy, tEnd.dx)),
+    ...right.reversed,
+    ...cap(points[0], width(0), -tStart, Offset(tStart.dy, -tStart.dx)),
+  ];
+  final path = Path()..moveTo(outline.first.dx, outline.first.dy);
+  for (final p in outline.skip(1)) {
+    path.lineTo(p.dx, p.dy);
+  }
+  return path..close();
+}
+
+/// Shortest distance from [p] to the polyline [points].
+double distanceToPolyline(Offset p, List<Offset> points) {
+  if (points.isEmpty) return double.infinity;
+  if (points.length == 1) return (p - points.first).distance;
+  var best = double.infinity;
+  for (var i = 1; i < points.length; i++) {
+    final a = points[i - 1];
+    final b = points[i];
+    final ab = b - a;
+    final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    final t = len2 == 0
+        ? 0.0
+        : (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / len2)
+            .clamp(0.0, 1.0);
+    final d = (p - (a + ab * t)).distance;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/// The geometry of one stroke, around its own middle and in units of the
+/// photo's width, so it does not depend on the photo's size or aspect ratio.
+final class StrokeShape {
+  StrokeShape(this.points);
+
+  final List<Offset> points;
+
+  /// Built once (drags only change the pose, not the shape).
+  late final Path outline = strokeOutline(points, strokeHalfWidth);
 
   @override
   bool operator ==(Object other) =>
-      other is Stripe &&
-      other.shade == shade &&
-      other.slot == slot &&
-      other.pose == pose;
+      other is StrokeShape && listEquals(other.points, points);
 
   @override
-  int get hashCode => Object.hash(shade, slot, pose);
+  int get hashCode => Object.hashAll(points);
 }
 
-/// The stripe's size at scale 1, as shares of the photo's width: 36% long and
-/// 7% thick (about 5:1), like a swatch stroke.
-const stripeHalfLength = 0.18;
-const stripeHalfThickness = 0.035;
+/// One colored stroke the shopper painted: its [shade], its [shape], where it
+/// is now ([pose]) and where it was painted ([home], for "reset").
+final class Stroke {
+  const Stroke({
+    required this.shade,
+    required this.shape,
+    required this.pose,
+    required this.home,
+  });
 
-/// The lowest default slot no stripe uses yet.
-int freeSlot(Iterable<Stripe> stripes) {
-  final used = {for (final s in stripes) s.slot};
-  var n = 0;
-  while (used.contains(n)) {
-    n++;
+  /// A stroke from finger samples in pixels of a photo box of [size], or null
+  /// when the drag was too short to be a stroke.
+  static Stroke? fromPixels(
+    TryOnShade shade,
+    List<Offset> samples,
+    Size size,
+  ) {
+    final pts = smoothStroke(samples);
+    if (pts.length < 2 || pathLength(pts) < minStrokeLength * size.width) {
+      return null;
+    }
+    var minX = pts.first.dx, maxX = minX;
+    var minY = pts.first.dy, maxY = minY;
+    for (final p in pts) {
+      minX = math.min(minX, p.dx);
+      maxX = math.max(maxX, p.dx);
+      minY = math.min(minY, p.dy);
+      maxY = math.max(maxY, p.dy);
+    }
+    final middle = Offset((minX + maxX) / 2, (minY + maxY) / 2);
+    final home = Offset(middle.dx / size.width, middle.dy / size.height);
+    return Stroke(
+      shade: shade,
+      shape: StrokeShape([for (final p in pts) (p - middle) / size.width]),
+      pose: StickerPose(center: home),
+      home: home,
+    );
   }
-  return n;
+
+  final TryOnShade shade;
+  final StrokeShape shape;
+  final StickerPose pose;
+  final Offset home;
+
+  Stroke withPose(StickerPose pose) =>
+      Stroke(shade: shade, shape: shape, pose: pose, home: home);
+
+  /// Back to where it was painted, at its painted size and angle.
+  Stroke reset() => withPose(StickerPose(center: home));
+
+  /// A point of the stroke's shape (units of the photo's width, around its
+  /// middle) on the photo box of [size], after the pose.
+  Offset toPixels(Offset local, Size size) {
+    final k = pose.scale * size.width;
+    final c = math.cos(pose.rotation);
+    final s = math.sin(pose.rotation);
+    final x = local.dx * k;
+    final y = local.dy * k;
+    return Offset(
+      pose.center.dx * size.width + x * c - y * s,
+      pose.center.dy * size.height + x * s + y * c,
+    );
+  }
+
+  /// Where the stroke ends (where the finger lifted).
+  Offset endPixels(Size size) => toPixels(shape.points.last, size);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Stroke &&
+      other.shade == shade &&
+      other.shape == shape &&
+      other.pose == pose &&
+      other.home == home;
+
+  @override
+  int get hashCode => Object.hash(shade, shape, pose, home);
 }
 
-/// Whether [point] (in pixels of a photo box of [size]) is on [pose]'s stripe,
-/// with [slop] extra pixels all around since a stripe is thin for a finger.
-bool stripeContains(
-  StickerPose pose,
+/// Whether [point] (pixels of a photo box of [size]) is on [stroke], with
+/// [slop] extra pixels all around since a stroke is thin for a finger.
+bool strokeContains(
+  Stroke stroke,
   Offset point,
   Size size, {
   double slop = 0,
 }) {
+  final pose = stroke.pose;
   final d = point -
       Offset(pose.center.dx * size.width, pose.center.dy * size.height);
-  final cosA = math.cos(-pose.rotation);
-  final sinA = math.sin(-pose.rotation);
-  final lx = d.dx * cosA - d.dy * sinA;
-  final ly = d.dx * sinA + d.dy * cosA;
-  return lx.abs() <= stripeHalfLength * size.width * pose.scale + slop &&
-      ly.abs() <= stripeHalfThickness * size.width * pose.scale + slop;
+  final c = math.cos(-pose.rotation);
+  final s = math.sin(-pose.rotation);
+  final k = pose.scale * size.width;
+  final local = Offset((d.dx * c - d.dy * s) / k, (d.dx * s + d.dy * c) / k);
+  return distanceToPolyline(local, stroke.shape.points) <=
+      strokeHalfWidth + slop / k;
 }
 
-/// The topmost (last drawn) stripe under [point], or null.
-int? stripeAt(
-  List<Stripe> stripes,
+/// The topmost (last painted) stroke under [point], or null.
+int? strokeAt(
+  List<Stroke> strokes,
   Offset point,
   Size size, {
   double slop = 0,
 }) {
-  for (var i = stripes.length - 1; i >= 0; i--) {
-    if (stripeContains(stripes[i].pose, point, size, slop: slop)) return i;
+  for (var i = strokes.length - 1; i >= 0; i--) {
+    if (strokeContains(strokes[i], point, size, slop: slop)) return i;
   }
   return null;
 }

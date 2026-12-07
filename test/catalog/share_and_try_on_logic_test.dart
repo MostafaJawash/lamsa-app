@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
 import 'package:lamsa_app/core/network/app_env.dart';
+import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
 import 'package:lamsa_app/features/catalog/data/share_text.dart';
 import 'package:lamsa_app/features/catalog/data/try_on.dart';
@@ -76,33 +77,43 @@ void main() {
       expect(productShareUrl('', siteUrl: 'https://x.y'), isNull);
     });
 
-    test('the app has no site URL until one is configured', () {
-      expect(AppEnv.siteUrl, isEmpty);
+    test('until real links are configured the app uses placeholders', () {
+      expect(AppEnv.siteUrl, AppEnv.placeholderSiteUrl);
+      expect(AppEnv.appUrl, AppEnv.placeholderAppUrl);
+      expect(AppEnv.instagramUrl, AppEnv.placeholderInstagramUrl);
+      expect(AppEnv.facebookUrl, AppEnv.placeholderFacebookUrl);
     });
   });
 
-  group('productShareText', () {
-    test('without a site URL: name and price only, no link', () {
+  group('productShareText (name, price, link, footer)', () {
+    const tagline = Strings.shareTaglineStore;
+
+    test('nothing configured: name and price, then just the tagline', () {
       final text = productShareText(product(), null, siteUrl: '');
-      expect(text, 'أحمر شفاه — ${formatAmount('20000.00', 'SYP')}');
+      expect(
+        text,
+        'أحمر شفاه — ${formatAmount('20000.00', 'SYP')}\n\n$tagline',
+      );
       expect(text.contains('http'), isFalse);
-      expect(text.split('\n'), hasLength(1));
     });
 
-    test('with a site URL: name, price, then the link on its own line', () {
+    test('with a site URL: the product link in the body, the site in the footer',
+        () {
       final text = productShareText(
         product(),
         null,
         siteUrl: 'https://lamsa.example',
       );
-      final lines = text.split('\n');
-      expect(lines, hasLength(2));
-      expect(lines.first, startsWith('أحمر شفاه — '));
-      expect(lines.first, contains('20,000'));
-      expect(lines.last, 'https://lamsa.example/p/lipstick');
+      final parts = text.split('\n\n');
+      expect(parts, hasLength(2));
+      final body = parts.first.split('\n');
+      expect(body.first, startsWith('أحمر شفاه — '));
+      expect(body.first, contains('20,000'));
+      expect(body.last, 'https://lamsa.example/p/lipstick');
+      expect(parts.last, '$tagline\n${Strings.shareWeb('https://lamsa.example')}');
     });
 
-    test('uses the selected variant\'s price', () {
+    test("uses the selected variant's price", () {
       final p = product(
         options: const [colorOption],
         variants: [variant(1, 'وردي'), variant(2, 'أحمر', price: '99000.00')],

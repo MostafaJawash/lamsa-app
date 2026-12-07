@@ -498,8 +498,11 @@ abstract final class Strings {
   // Try the color on your hand.
   static const tryColor = 'جرّب اللون على يدك';
   static String tryTitle(String shade) => 'تجربة اللون: $shade';
-  static const tryHint = 'اسحب اللون إلى مكانه على يدك، وقرّب إصبعين أو أدِرهما '
-      'لتكبيره أو تدويره.';
+  static const tryHintPick = 'اختر لونًا من الأسفل ثم لوّنه بإصبعك على الصورة.';
+  static String tryHintPaint(String name) =>
+      'مرّر إصبعك على الصورة لتلوين «$name».';
+  static const tryHint = 'اسحب اللون لتحريكه، وقرّب إصبعين أو أدِرهما '
+      'لتكبيره أو تدويره. اختر لونًا آخر لتلوينه.';
   static const tryDisclaimer = 'معاينة تقريبية، فاللون الحقيقي يتأثر بالإضاءة.';
   static const tryRetake = 'إعادة التصوير';
   static const tryBigger = 'تكبير';
@@ -511,9 +514,13 @@ abstract final class Strings {
       'لم نتمكن من فتح الكاميرا. اسمح للتطبيق باستخدامها من إعدادات الجهاز.';
   static const tryCameraUnavailable = 'الكاميرا غير متاحة حاليًا';
   static const tryShare = 'مشاركة الصورة والتفاصيل';
-  static const tryShareFailed = 'تعذّر تجهيز الصورة للمشاركة';
   static const tryRemoveStripe = 'إزالة هذا اللون من الصورة';
   static String tryAddColor(String name) => 'إضافة اللون: $name';
+  static const shareTaglineStore = 'متجر لمسة معك لإضافة لمسة جمال';
+  static String shareWeb(String url) => 'زورونا على الموقع: $url';
+  static String shareApp(String url) => 'أو على التطبيق: $url';
+  static String shareFacebook(String url) => 'تابعونا على فيسبوك: $url';
+  static String shareInstagram(String url) => 'وعلى إنستغرام: $url';
   static String shareColors(List<String> names) => 'الألوان: ${names.join('، ')}';
   static const tryPhotoBroken = 'تعذّر قراءة الصورة، جرّب تصويرها من جديد.';
   static const productTabDescription = 'الوصف';
@@ -528,6 +535,7 @@ abstract final class Strings {
   static String productLow(int n) => 'لم يتبقَّ سوى $n';
   static String productSave(String amount) => 'وفّر $amount';
   static String productImage(int n) => 'صورة $n';
+  static const shareGiftContents = 'تحتوي العلبة على:';
   static String bundleQuantity(int n) => '× $n';
 
   // Plurals (ported from lamsa-web `plurals.*`).
