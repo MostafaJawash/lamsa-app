@@ -179,11 +179,17 @@ Everything here follows the backend README's *Notifications for app developers* 
 
 **Badge.** `UnreadCubit` (the same role as the cart/favorites cubits) feeds a count badge on the **Account tab** icon and the inbox row of the account menu (the inbox lives in the account menu, and lamsa-web's account navigation carries it too). It loads after sign-in/restore, updates from the inbox, from mark-read / mark-all responses, from foreground pushes and when the app resumes, and goes to 0 at sign-out.
 
-### Manual Firebase steps still required
+### Firebase wiring status
 
-These are the phase 0 checklist items under *Manual steps still required* (below); nothing new except that the Android Gradle plugin and manifest items there are now done in code. What is left, in order: (1) add the Android app (`com.lamsa.app`) in Firebase project `lamsa-c3e53` and put `google-services.json` in `android/app/`; (2) add the iOS app (`com.lamsa.app`) and put `GoogleService-Info.plist` in `ios/Runner/` (Xcode: add it to the Runner target); (3) iOS: upload an APNs auth key to Firebase and, in Xcode, enable the **Push Notifications** capability (this creates the `aps-environment` entitlement) and **Background Modes > Remote notifications** (the `UIBackgroundModes` key is already in `Info.plist`); (4) make sure the backend runs with `PUSH_BACKEND=firebase` and `FIREBASE_CREDENTIALS_PATH` pointing at the service-account JSON (its README, *Push notifications: Firebase and the worker*) and its worker is running; (5) run the QA checklist below on a real Android phone and a real iPhone (the iOS simulator does not receive remote pushes).
+Done in the repo: `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist` are in place (both git-ignored, project `lamsa-c3e53`, id `com.lamsa.app`); the plist is in the Runner target's resources; `ios/Runner/Runner.entitlements` (`aps-environment`, `development`; Xcode switches it to `production` when signing for distribution) is set as `CODE_SIGN_ENTITLEMENTS` on the Debug, Release and Profile Runner configurations; `UIBackgroundModes` has `remote-notification`; the Android debug build applies the google-services plugin. The iOS project edits were made by hand without a Mac: open `ios/Runner.xcworkspace` once and check Signing & Capabilities shows **Push Notifications**.
+
+Still manual: (1) iOS: upload an APNs auth key (.p8) in Firebase, Project settings, Cloud Messaging, and enable Push Notifications for `com.lamsa.app` in the Apple Developer account; (2) the backend must run with `PUSH_BACKEND=firebase` and `FIREBASE_CREDENTIALS_PATH` pointing at the service-account JSON (its README, *Push notifications: Firebase and the worker*) with its worker running; (3) run the QA checklist below on a real Android phone and a real iPhone (the iOS simulator does not receive remote pushes).
 
 ### Manual QA checklist (real push, once Firebase is configured)
+
+**Before you start.** Backend: `PUSH_BACKEND=firebase`, a readable `FIREBASE_CREDENTIALS_PATH`, worker running (it runs inside the API in development). The phone must reach the backend (LAN IP or a tunnel, not `localhost`). iPhone: APNs key uploaded in Firebase, Push Notifications capability present in Xcode, a real device build signed with a matching provisioning profile. Android 13+ asks for the notification permission at runtime.
+
+**If nothing arrives**, check in this order: the backend log for the FCM send result; the `user_devices` row (token present, right platform); the notification permission in the phone's settings; on iOS the APNs key, the `aps-environment` entitlement and the provisioning profile; on Android that the build was made with `google-services.json` present.
 
 Use two accounts if possible. `POST /admin/notifications/test` (admin app) pushes to your own devices only, with an empty id and no inbox row, a quick way to check the setup. Tick each on **Android** and **iOS**.
 
@@ -208,6 +214,8 @@ Background / terminated
 - [ ] Tap an order push while logged out: login appears, then the order after logging in.
 - [ ] Each link type: order, product, category, brand, new, sale, https url (opens the browser), none (inbox; a cart reminder opens the cart).
 - [ ] Android notification settings list two channels with Arabic names.
+- [ ] Android: the small icon in the status bar is the app's default icon, not a blank square.
+- [ ] iOS: sound and badge arrive with the push; Do Not Disturb / Focus holds it as the system dictates.
 - [ ] iOS: the badge number on the app icon matches the unread count.
 
 Token lifecycle
@@ -215,6 +223,8 @@ Token lifecycle
 - [ ] Reinstall the app: the new token is registered after login (the old one disappears once FCM reports it unregistered).
 - [ ] Logout: the device row is removed and no further pushes arrive; logging in as another account moves the device to that account.
 - [ ] Logout from all devices and "session expired" also leave the phone without pushes for the old account.
+- [ ] Uninstall the app, then trigger a push: the backend deletes that token once FCM reports it unregistered.
+- [ ] Offline logout still completes (known limit: the token stays registered until FCM reports it dead or another account takes it).
 
 Inbox and preferences
 - [ ] Inbox shows past notifications with the right read/unread state, "قبل N دقائق" times, infinite scroll after 20 items, mark one / mark all read; the badge always matches.
@@ -280,9 +290,9 @@ flutter test
 Push and Google sign-in are inert until these are done. The app boots and works without them. No placeholder config files are committed on purpose.
 
 Firebase console (project `lamsa-c3e53`):
-- [ ] Add an Android app with package `com.lamsa.app`; add your debug and release SHA-1/SHA-256; download `google-services.json` into `android/app/`.
-- [ ] Add an iOS app with bundle ID `com.lamsa.app`; download `GoogleService-Info.plist` into `ios/Runner/` (needs Xcode on a Mac).
-- [ ] iOS: upload an APNs auth key in Project settings, Cloud Messaging; enable the Push Notifications capability in Xcode (creates the `aps-environment` entitlement) and Background Modes > Remote notifications (the `UIBackgroundModes` key is already in `Info.plist`).
+- [x] Android app `com.lamsa.app` added; `google-services.json` is in `android/app/`. Still to add when needed (Google sign-in): debug and release SHA-1/SHA-256.
+- [x] iOS app `com.lamsa.app` added; `GoogleService-Info.plist` is in `ios/Runner/` and in the Runner target.
+- [ ] iOS: upload an APNs auth key in Project settings, Cloud Messaging; check in Xcode that Push Notifications shows under Signing & Capabilities (`Runner.entitlements` is already wired in the project and `UIBackgroundModes` is in `Info.plist`).
 - [x] Android: the Google services Gradle plugin is declared in `android/settings.gradle.kts` and applied by `android/app/build.gradle.kts` automatically once `android/app/google-services.json` exists (phase 5), and the `POST_NOTIFICATIONS` permission and the `orders` / `marketing` channels are in the code. Nothing left here except adding the file above.
 - [ ] Optional later: a top-level background message handler, and moving to Firebase Installation IDs together with the backend's `token=` to `fid=` change (the app registers classic FCM tokens today).
 
