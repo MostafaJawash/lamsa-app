@@ -492,6 +492,25 @@ abstract final class Strings {
   static const productOutHint = 'أضِفه إلى المفضلة وسنُعلمك عند توفّره من جديد';
   static const productAddToCart = 'أضِف إلى السلة';
   static const productFavorite = 'المفضلة';
+  static const productShare = 'مشاركة المنتج';
+  static const productShareFailed = 'تعذّر فتح المشاركة';
+
+  // Try the color on your hand.
+  static const tryColor = 'جرّب اللون على يدك';
+  static String tryTitle(String shade) => 'تجربة اللون: $shade';
+  static const tryHint = 'اسحب اللون إلى مكانه على يدك، وقرّب إصبعين أو أدِرهما '
+      'لتكبيره أو تدويره.';
+  static const tryDisclaimer = 'معاينة تقريبية، فاللون الحقيقي يتأثر بالإضاءة.';
+  static const tryRetake = 'إعادة التصوير';
+  static const tryBigger = 'تكبير';
+  static const trySmaller = 'تصغير';
+  static const tryRotateLeft = 'تدوير لليسار';
+  static const tryRotateRight = 'تدوير لليمين';
+  static const tryReset = 'إعادة الوضع';
+  static const tryCameraDenied =
+      'لم نتمكن من فتح الكاميرا. اسمح للتطبيق باستخدامها من إعدادات الجهاز.';
+  static const tryCameraUnavailable = 'الكاميرا غير متاحة حاليًا';
+  static const tryPhotoBroken = 'تعذّر قراءة الصورة، جرّب تصويرها من جديد.';
   static const productTabDescription = 'الوصف';
   static const productTabDetails = 'التفاصيل';
   static const productNoDescription = 'لا يتوفر وصف لهذا المنتج بعد.';

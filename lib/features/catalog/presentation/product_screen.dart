@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lamsa_app/core/images/image_urls.dart';
 import 'package:lamsa_app/core/money/money_format.dart';
+import 'package:lamsa_app/core/network/app_env.dart';
+import 'package:lamsa_app/core/platform/share_service.dart';
 import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/core/theme/lamsa_colors.dart';
@@ -15,9 +17,12 @@ import 'package:lamsa_app/features/catalog/cubit/load_status.dart';
 import 'package:lamsa_app/features/catalog/cubit/product_detail_cubit.dart';
 import 'package:lamsa_app/features/catalog/data/catalog_repository.dart';
 import 'package:lamsa_app/features/catalog/data/models/catalog_models.dart';
+import 'package:lamsa_app/features/catalog/data/share_text.dart';
+import 'package:lamsa_app/features/catalog/data/try_on.dart';
 import 'package:lamsa_app/features/catalog/data/variants.dart';
 import 'package:lamsa_app/features/catalog/presentation/categories_screen.dart'
     show ScrollableMessage;
+import 'package:lamsa_app/features/catalog/presentation/try_color_screen.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/catalog_art.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/product_card_view.dart';
 import 'package:lamsa_app/features/catalog/presentation/widgets/sections.dart';
@@ -35,9 +40,52 @@ class ProductScreen extends StatelessWidget {
       create: (context) =>
           ProductDetailCubit(context.read<CatalogRepository>(), slug)..load(),
       child: Scaffold(
-        appBar: AppBar(title: const Text(Strings.product)),
+        appBar: AppBar(
+          title: const Text(Strings.product),
+          actions: const [_ShareAction()],
+        ),
         body: const _ProductBody(),
       ),
+    );
+  }
+}
+
+/// App bar share button: one action that opens the device's share sheet with
+/// the product's name, price and (once the site has a domain) its link.
+class _ShareAction extends StatelessWidget {
+  const _ShareAction();
+
+  Future<void> _share(BuildContext context, ProductDetailState state) async {
+    // iPad anchors the share popover to this button.
+    final box = context.findRenderObject() as RenderBox?;
+    final origin =
+        box != null && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+    final ok = await ShareService.share(
+      productShareText(
+        state.product!,
+        state.variant,
+        siteUrl: AppEnv.siteUrl,
+      ),
+      origin: origin,
+    );
+    if (!ok) showToast(Strings.productShareFailed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ProductDetailCubit, ProductDetailState>(
+      builder: (context, state) {
+        final ready =
+            state.status == LoadStatus.loaded && state.product != null;
+        return Builder(
+          builder: (context) => IconButton(
+            key: const ValueKey('product-share'),
+            tooltip: Strings.productShare,
+            icon: const Icon(Icons.ios_share),
+            onPressed: ready ? () => _share(context, state) : null,
+          ),
+        );
+      },
     );
   }
 }
@@ -171,6 +219,16 @@ class _LoadedState extends State<_Loaded> {
                   onPick: (key, value) => context
                       .read<ProductDetailCubit>()
                       .selectOption(key, value),
+                ),
+              if (tryOnShade(product, variant) case final shade?)
+                Padding(
+                  padding: const EdgeInsets.only(top: Spacing.sm),
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('try-color'),
+                    onPressed: () => startTryColor(context, shade),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text(Strings.tryColor),
+                  ),
                 ),
               const SizedBox(height: Spacing.md),
               StockLine(stock: stock),

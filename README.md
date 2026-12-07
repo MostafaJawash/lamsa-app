@@ -256,7 +256,10 @@ Compile-time via `--dart-define-from-file` (no runtime dotenv package, no secret
 |---|---|
 | `API_BASE_URL` | backend origin, e.g. `http://127.0.0.1:8000` |
 | `GOOGLE_SERVER_CLIENT_ID` | web OAuth client ID used as `serverClientId`. Empty: dev-mode fake Google in non-release builds, no Google in release |
+| `SITE_URL` | public web origin of the store for shared product links (`<SITE_URL>/p/<slug>`). Empty (no real domain yet): the share sheet carries only the product name and price |
 | `SUPPORT_PHONE`, `SUPPORT_WHATSAPP` | optional store contact for "forgot password" (empty hides the buttons) |
+
+**Share and try-on (product screen).** The app bar's share icon opens the device share sheet (`share_plus` 13.3.1) with `name — price` of the selected variant and, when `SITE_URL` is set, the lamsa-web link `/p/<slug>`. Products with a color (the selected variant's color option, or the first swatch when there are no variants) get a "try the color on your hand" button: the system camera (`image_picker` 1.2.4; `NSCameraUsageDescription` on iOS, Android needs no permission for the system camera intent) takes a photo and the shade is painted on it as a smear the shopper places by hand (drag, pinch, twist or buttons). Nothing is detected automatically; automatic skin/hand detection is a possible later addition. Not run on a real device yet: check the camera prompt, a refused permission and the share sheet on Android and iOS.
 
 Firebase settings come from `google-services.json` / `GoogleService-Info.plist`, not from env.
 

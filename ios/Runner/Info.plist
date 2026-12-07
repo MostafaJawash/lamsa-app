@@ -26,6 +26,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نستخدم موقعك الحالي لتحديد عنوان التوصيل على الخريطة.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>نستخدم الكاميرا لتصوير يدك وتجربة لون المنتج عليها.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

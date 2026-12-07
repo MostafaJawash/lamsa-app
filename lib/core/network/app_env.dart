@@ -16,6 +16,13 @@ abstract final class AppEnv {
   static const supportPhone = String.fromEnvironment('SUPPORT_PHONE');
   static const supportWhatsapp = String.fromEnvironment('SUPPORT_WHATSAPP');
 
+  /// Public web origin of the store (lamsa-web), used for shared product
+  /// links as `<SITE_URL>/p/<slug>`. Empty until the site has a real domain:
+  /// sharing then carries only the product name and price.
+  static const _siteUrl = String.fromEnvironment('SITE_URL');
+
+  static String get siteUrl => _siteUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
   static const apiPrefix = '/api/v1';
 
   /// Default per dev scenario: the Android emulator reaches the host
