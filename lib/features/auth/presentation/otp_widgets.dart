@@ -54,6 +54,7 @@ class OtpPhoneStep extends StatelessWidget {
                 countryCode: countryCode,
                 onCountryChanged: onCountryChanged,
                 controller: controller,
+                label: Strings.fieldWhatsapp,
                 error: state.phoneError,
                 onChanged: (_) => cubit.clearPhoneError(),
               ),

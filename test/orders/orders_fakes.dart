@@ -62,6 +62,7 @@ const shippingQuote = DeliveryQuote(
   name: 'شحن إلى المحافظات',
   currency: 'SYP',
   feePaidToCarrier: true,
+  carrierName: 'القدموس',
   totals: [
     CurrencyAmount(currency: 'SYP', amount: '100000.00'),
     CurrencyAmount(currency: 'USD', amount: '8.50'),
@@ -111,6 +112,8 @@ OrderDetail orderDetail({
   bool canCancel = true,
   String? cancelReason,
   Map<String, dynamic>? shippingAddress,
+  OrderRecipient? recipient,
+  String? carrierName,
 }) =>
     OrderDetail(
       id: id,
@@ -119,7 +122,8 @@ OrderDetail orderDetail({
       statusLabel: statusLabel,
       canCancel: canCancel,
       cancelReason: cancelReason,
-      delivery: const OrderDelivery(code: 'damascus_courier', name: 'توصيل دمشق'),
+      delivery: OrderDelivery(code: 'damascus_courier', name: 'توصيل دمشق', carrierName: carrierName),
+      recipient: recipient,
       shippingAddress: shippingAddress ??
           const {
             'label': 'البيت',

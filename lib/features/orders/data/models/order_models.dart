@@ -52,6 +52,7 @@ final class OrderDelivery extends Equatable {
     required this.name,
     this.currency = 'SYP',
     this.feePaidToCarrier = false,
+    this.carrierName,
   });
 
   factory OrderDelivery.fromJson(Map<String, dynamic> json) =>
@@ -61,11 +62,29 @@ final class OrderDelivery extends Equatable {
   final String name;
   final String currency;
   final bool feePaidToCarrier;
+  final String? carrierName;
 
   Map<String, dynamic> toJson() => _$OrderDeliveryToJson(this);
 
   @override
-  List<Object?> get props => [code, name, currency, feePaidToCarrier];
+  List<Object?> get props => [code, name, currency, feePaidToCarrier, carrierName];
+}
+
+/// Who receives a carrier-shipped order and the number the carrier notifies.
+@JsonSerializable(fieldRename: FieldRename.snake)
+final class OrderRecipient extends Equatable {
+  const OrderRecipient({required this.name, required this.phone});
+
+  factory OrderRecipient.fromJson(Map<String, dynamic> json) =>
+      _$OrderRecipientFromJson(json);
+
+  final String name;
+  final String phone;
+
+  Map<String, dynamic> toJson() => _$OrderRecipientToJson(this);
+
+  @override
+  List<Object?> get props => [name, phone];
 }
 
 /// A line of an order, as it was when the order was placed.
@@ -236,6 +255,7 @@ final class OrderDetail extends Equatable {
     required this.status,
     required this.statusLabel,
     required this.delivery,
+    this.recipient,
     this.paymentMethod = 'cod',
     this.paymentStatus = 'pending',
     this.shippingAddress,
@@ -260,6 +280,9 @@ final class OrderDetail extends Equatable {
   final String paymentStatus;
   final OrderDelivery delivery;
 
+  /// Null unless the order was shipped through a carrier (province shipping).
+  final OrderRecipient? recipient;
+
   /// Free-form snapshot of the address when the order was placed (new shape
   /// or the legacy `{city, street, building}`), or null (old pickup orders).
   final Map<String, dynamic>? shippingAddress;
@@ -283,6 +306,7 @@ final class OrderDetail extends Equatable {
         status: status,
         statusLabel: statusLabel,
         delivery: delivery,
+        recipient: recipient,
         paymentMethod: paymentMethod,
         paymentStatus: paymentStatus,
         shippingAddress: shippingAddress,
@@ -306,6 +330,7 @@ final class OrderDetail extends Equatable {
         paymentMethod,
         paymentStatus,
         delivery,
+        recipient,
         shippingAddress,
         customerNotes,
         giftMessage,
@@ -326,6 +351,8 @@ final class OrderRequest extends Equatable {
     required this.expectedTotals,
     this.customerNotes,
     this.giftMessage,
+    this.recipientName,
+    this.recipientPhone,
   });
 
   final String deliveryMethodCode;
@@ -334,12 +361,18 @@ final class OrderRequest extends Equatable {
   final String? customerNotes;
   final String? giftMessage;
 
+  /// Carrier-shipped orders only.
+  final String? recipientName;
+  final String? recipientPhone;
+
   Map<String, Object?> toJson() => {
         'delivery_method_code': deliveryMethodCode,
         'address_id': addressId,
         'customer_notes': customerNotes,
         'gift_message': giftMessage,
         'expected_totals': expectedTotals,
+        if (recipientName != null) 'recipient_name': recipientName,
+        if (recipientPhone != null) 'recipient_phone': recipientPhone,
       };
 
   @override
@@ -349,5 +382,7 @@ final class OrderRequest extends Equatable {
         expectedTotals,
         customerNotes,
         giftMessage,
+        recipientName,
+        recipientPhone,
       ];
 }

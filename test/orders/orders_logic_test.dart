@@ -152,6 +152,24 @@ void main() {
       );
     });
 
+    test('a recipient changes the key; no recipient keeps the old key', () {
+      final k = idempotencyKey('a1', base);
+      AttemptSnapshot withRecipient(String name, String phone) => AttemptSnapshot(
+            addressId: base.addressId,
+            method: base.method,
+            notes: base.notes,
+            gift: base.gift,
+            totals: base.totals,
+            recipientName: name,
+            recipientPhone: phone,
+          );
+      expect(idempotencyKey('a1', withRecipient('', '')), k);
+      final a = idempotencyKey('a1', withRecipient('محمد أحمد', '+963944000111'));
+      expect(a, isNot(k));
+      expect(idempotencyKey('a1', withRecipient(' محمد أحمد ', '+963944000111')), a);
+      expect(idempotencyKey('a1', withRecipient('محمد أحمد', '+963944000222')), isNot(a));
+    });
+
     test('any changed input or a new attempt gives another key', () {
       final k = idempotencyKey('a1', base);
       expect(idempotencyKey('a2', base), isNot(k));

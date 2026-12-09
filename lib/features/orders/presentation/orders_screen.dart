@@ -682,6 +682,21 @@ class _DeliveryInfo extends StatelessWidget {
                 Strings.checkoutCarrierPaid,
                 style: theme.bodySmall!.copyWith(color: c.warn),
               ),
+            if (order.delivery.carrierName != null &&
+                order.delivery.carrierName!.isNotEmpty)
+              Text(
+                '${Strings.orderCarrier}: ${order.delivery.carrierName}',
+                style: theme.bodySmall!.copyWith(color: c.muted),
+              ),
+            if (order.recipient != null) ...[
+              const SizedBox(height: Spacing.md),
+              Text(Strings.orderRecipient, style: theme.labelMedium),
+              Text(order.recipient!.name, style: theme.bodyMedium),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(order.recipient!.phone, style: theme.bodyMedium),
+              ),
+            ],
             if (view != null) ...[
               const SizedBox(height: Spacing.md),
               Text(Strings.odAddress, style: theme.labelMedium),

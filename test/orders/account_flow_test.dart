@@ -387,7 +387,7 @@ void main() {
       // Step 1: a bad phone is stopped before the backend.
       await tapText(tester, tapTarget(Strings.otpSend));
       expect(auth.count('requestChangeOtp'), 0);
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await typeInto(tester, Strings.fieldWhatsapp, '944000111');
       await tapText(tester, tapTarget(Strings.otpSend));
       // The session-protected endpoint, never the public one.
       expect(auth.count('requestOtp'), 0);
@@ -427,7 +427,7 @@ void main() {
         ..onRequestChangeOtp = () async => throw err('PHONE_TAKEN', 409, message: 'هذا الرقم مستخدم.');
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await typeInto(tester, Strings.fieldWhatsapp, '944000111');
       await tapText(tester, tapTarget(Strings.otpSend));
       expect(find.text('هذا الرقم مستخدم.'), findsOneWidget);
       expect(find.widgetWithText(TextField, Strings.otpCodeLabel), findsNothing);
@@ -438,7 +438,7 @@ void main() {
         ..onVerifyOtp = () async => throw err('OTP_INVALID', 422, message: 'الكود غير صحيح.');
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await typeInto(tester, Strings.fieldWhatsapp, '944000111');
       await tapText(tester, tapTarget(Strings.otpSend));
       await typeInto(tester, Strings.otpCodeLabel, '000000');
       await tester.pumpAndSettle();
@@ -450,7 +450,7 @@ void main() {
       final auth = FakeAuthApi();
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await typeInto(tester, Strings.fieldWhatsapp, '944000111');
       await tapText(tester, tapTarget(Strings.otpSend));
       await typeInto(tester, Strings.otpCodeLabel, '123456');
       await tester.pumpAndSettle();
@@ -458,7 +458,7 @@ void main() {
       auth.onChangePhone = () async => throw err('PHONE_NOT_VERIFIED', 422, message: 'يجب توثيق الرقم أولًا.');
       await tapText(tester, tapTarget(Strings.phoneSave));
       expect(find.text('يجب توثيق الرقم أولًا.'), findsOneWidget);
-      expect(find.widgetWithText(TextField, Strings.fieldPhone), findsOneWidget);
+      expect(find.widgetWithText(TextField, Strings.fieldWhatsapp), findsOneWidget);
     });
 
     testWidgets('phone: a Google account has no password step; the code finishes it', (tester) async {
@@ -466,7 +466,7 @@ void main() {
       final f = await AppFlow.launch(tester, auth: auth);
       await f.open(tester, Routes.phone);
       expect(find.text(Strings.phoneChangeLead), findsOneWidget);
-      await typeInto(tester, Strings.fieldPhone, '944000111');
+      await typeInto(tester, Strings.fieldWhatsapp, '944000111');
       await tapText(tester, tapTarget(Strings.otpSend));
       await typeInto(tester, Strings.otpCodeLabel, '123456');
       await tester.pumpAndSettle();

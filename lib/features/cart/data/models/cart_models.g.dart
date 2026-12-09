@@ -166,6 +166,7 @@ DeliveryQuote _$DeliveryQuoteFromJson(Map<String, dynamic> json) =>
       amountToFreeShipping: json['amount_to_free_shipping'] as String?,
       requiresAddress: json['requires_address'] as bool? ?? true,
       feePaidToCarrier: json['fee_paid_to_carrier'] as bool? ?? false,
+      carrierName: json['carrier_name'] as String?,
       totals:
           (json['totals'] as List<dynamic>?)
               ?.map((e) => CurrencyAmount.fromJson(e as Map<String, dynamic>))
@@ -185,6 +186,7 @@ Map<String, dynamic> _$DeliveryQuoteToJson(DeliveryQuote instance) =>
       'amount_to_free_shipping': instance.amountToFreeShipping,
       'requires_address': instance.requiresAddress,
       'fee_paid_to_carrier': instance.feePaidToCarrier,
+      'carrier_name': instance.carrierName,
       'totals': instance.totals.map((e) => e.toJson()).toList(),
     };
 

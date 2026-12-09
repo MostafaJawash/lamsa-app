@@ -11,6 +11,7 @@ import 'package:lamsa_app/core/widgets/lamsa_button.dart';
 import 'package:lamsa_app/core/widgets/state_views.dart';
 import 'package:lamsa_app/features/account/data/addresses_repository.dart';
 import 'package:lamsa_app/features/account/presentation/address_screens.dart';
+import 'package:lamsa_app/features/auth/cubit/session_cubit.dart';
 import 'package:lamsa_app/features/cart/cubit/cart_cubit.dart';
 import 'package:lamsa_app/features/cart/data/cart_api.dart';
 import 'package:lamsa_app/features/cart/data/models/cart_models.dart';
@@ -34,6 +35,7 @@ class CheckoutScreen extends StatelessWidget {
           orders: context.read<OrdersApi>(),
           addresses: context.read<AddressesRepository>(),
           cart: context.read<CartCubit>(),
+          accountPhone: context.read<SessionCubit>().state.user?.phone ?? '',
         )..load(),
         child: const _CheckoutView(),
       );
@@ -49,12 +51,23 @@ class _CheckoutView extends StatefulWidget {
 class _CheckoutViewState extends State<_CheckoutView> {
   final _notes = TextEditingController();
   final _gift = TextEditingController();
+  final _recipientName = TextEditingController();
+  final _recipientPhone = TextEditingController();
   bool _giftOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The phone starts as the account's number; the name starts empty.
+    _recipientPhone.text = context.read<CheckoutCubit>().state.recipientPhone;
+  }
 
   @override
   void dispose() {
     _notes.dispose();
     _gift.dispose();
+    _recipientName.dispose();
+    _recipientPhone.dispose();
     super.dispose();
   }
 
@@ -177,6 +190,41 @@ class _CheckoutViewState extends State<_CheckoutView> {
                   onTap: state.placing ? null : () => cubit.selectMethod(q.code),
                 ),
               ),
+          if (state.needsRecipient && quote != null) ...[
+            const SizedBox(height: Spacing.md),
+            if (quote.carrierName != null && quote.carrierName!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.md),
+                child: Text(
+                  Strings.checkoutCarrierVia(quote.carrierName!),
+                  style: theme.bodyMedium!.copyWith(color: c.muted),
+                ),
+              ),
+            TextField(
+              controller: _recipientName,
+              enabled: !state.placing,
+              textInputAction: TextInputAction.next,
+              onChanged: cubit.setRecipientName,
+              decoration: const InputDecoration(
+                labelText: Strings.checkoutRecipientName,
+                hintText: Strings.checkoutRecipientNameHint,
+              ),
+            ),
+            const SizedBox(height: Spacing.md),
+            TextField(
+              controller: _recipientPhone,
+              enabled: !state.placing,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.right,
+              onChanged: cubit.setRecipientPhone,
+              decoration: const InputDecoration(
+                labelText: Strings.checkoutRecipientPhone,
+                helperText: Strings.checkoutRecipientPhoneHint,
+                helperMaxLines: 3,
+              ),
+            ),
+          ],
           const SizedBox(height: Spacing.xl),
           // ---- payment ----
           const _SectionTitle(Strings.checkoutPayment),

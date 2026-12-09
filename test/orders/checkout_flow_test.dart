@@ -5,6 +5,7 @@ import 'package:lamsa_app/core/router/routes.dart';
 import 'package:lamsa_app/core/strings.dart';
 import 'package:lamsa_app/features/account/data/models/address_models.dart';
 import 'package:lamsa_app/features/cart/data/models/cart_models.dart';
+import 'package:lamsa_app/features/orders/data/models/order_models.dart';
 
 import 'flow_harness.dart';
 import 'orders_fakes.dart';
@@ -237,5 +238,77 @@ void main() {
 
   test('addresses used by the harness are typed', () {
     expect(addr(1), isA<Address>());
+  });
+  group('checkout: carrier-shipped recipient', () {
+    Future<AppFlow> openProvince(WidgetTester tester) async {
+      final f = await AppFlow.launch(tester, addressList: [addr(1, governorate: 'aleppo', isDefault: true)]);
+      await f.open(tester, Routes.checkout);
+      return f;
+    }
+
+    testWidgets('province shipping names the carrier and asks for the recipient; the phone starts as the account number', (tester) async {
+      await openProvince(tester);
+      expect(find.text(Strings.checkoutCarrierVia('القدموس')), findsOneWidget);
+      expect(find.widgetWithText(TextField, Strings.checkoutRecipientName), findsOneWidget);
+      final phone = tester.widget<TextField>(find.widgetWithText(TextField, Strings.checkoutRecipientPhone));
+      expect(phone.controller!.text, '+963933123456');
+      final name = tester.widget<TextField>(find.widgetWithText(TextField, Strings.checkoutRecipientName));
+      expect(name.controller!.text, isEmpty); // never guessed
+    });
+
+    testWidgets('Damascus shows no recipient fields and no carrier sentence', (tester) async {
+      final f = await AppFlow.launch(tester);
+      await f.open(tester, Routes.checkout);
+      expect(find.text(Strings.checkoutRecipientName), findsNothing);
+      expect(find.textContaining('سيتم شحنها'), findsNothing);
+    });
+
+    testWidgets('a one-word name or an empty phone is refused on the device, nothing is sent', (tester) async {
+      final f = await openProvince(tester);
+      await typeInto(tester, Strings.checkoutRecipientName, 'محمد');
+      await tapText(tester, tapTarget(Strings.checkoutConfirm));
+      expect(find.text(Strings.checkoutRecipientNameInvalid), findsOneWidget);
+      await typeInto(tester, Strings.checkoutRecipientName, 'محمد أحمد خالد');
+      await typeInto(tester, Strings.checkoutRecipientPhone, '');
+      await tapText(tester, tapTarget(Strings.checkoutConfirm));
+      expect(find.text(Strings.checkoutRecipientPhoneRequired), findsOneWidget);
+      expect(f.orders.placeCalls, 0);
+    });
+
+    testWidgets('the order request carries the cleaned name and the phone', (tester) async {
+      final f = await openProvince(tester);
+      f.orders.placeScript.add(orderDetail(recipient: const OrderRecipient(name: 'محمد أحمد خالد', phone: '+963944000111')));
+      await typeInto(tester, Strings.checkoutRecipientName, '  محمد   أحمد خالد ');
+      await typeInto(tester, Strings.checkoutRecipientPhone, '0944 000 111');
+      await tapText(tester, tapTarget(Strings.checkoutConfirm));
+      expect(f.orders.placeCalls, 1);
+      final r = f.orders.requests.single;
+      expect(r.deliveryMethodCode, 'province_shipping');
+      expect(r.recipientName, 'محمد أحمد خالد');
+      expect(r.recipientPhone, '0944 000 111');
+      expect(r.toJson()['recipient_name'], 'محمد أحمد خالد');
+    });
+
+    testWidgets('an order without a recipient sends none', (tester) async {
+      final f = await AppFlow.launch(tester);
+      f.orders.placeScript.add(orderDetail());
+      await f.open(tester, Routes.checkout);
+      await tapText(tester, tapTarget(Strings.checkoutConfirm));
+      final json = f.orders.requests.single.toJson();
+      expect(json.containsKey('recipient_name'), isFalse);
+      expect(json.containsKey('recipient_phone'), isFalse);
+    });
+
+    testWidgets('the order screen shows the carrier and the recipient', (tester) async {
+      final f = await AppFlow.launch(tester);
+      f.orders.detailsById[7] = orderDetail(
+        carrierName: 'القدموس',
+        recipient: const OrderRecipient(name: 'محمد أحمد خالد', phone: '+963944000111'),
+      );
+      await f.open(tester, Routes.orderPath(7));
+      expect(find.text('${Strings.orderCarrier}: القدموس'), findsOneWidget);
+      expect(find.text('محمد أحمد خالد'), findsOneWidget);
+      expect(find.text('+963944000111'), findsOneWidget);
+    });
   });
 }

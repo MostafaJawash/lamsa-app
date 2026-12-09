@@ -317,7 +317,7 @@ void main() {
 
   /// Phone step -> code step -> (register) name + password step.
   Future<void> sendCode(WidgetTester tester, {String phone = '0933123456'}) async {
-    await type(tester, Strings.fieldPhone, phone);
+    await type(tester, Strings.fieldWhatsapp, phone);
     await tapText(tester, Strings.otpSend);
   }
 
@@ -339,7 +339,7 @@ void main() {
       await pumpAuth(tester, const RegisterScreen());
       expect(fake.calls, ['otpStatus']);
       expect(find.text(Strings.otpRegisterPhoneLead), findsOneWidget);
-      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldWhatsapp), findsOneWidget);
       expect(field(Strings.fieldName), findsNothing);
       expect(find.text(Strings.fieldPassword), findsNothing);
       expect(find.widgetWithText(FilledButton, Strings.otpSend), findsOneWidget);
@@ -376,7 +376,7 @@ void main() {
       await pumpAuth(tester, const RegisterScreen());
       expect(find.text(Strings.otpPausedTitle), findsOneWidget);
       expect(find.text('التسجيل متوقف الآن'), findsOneWidget);
-      expect(field(Strings.fieldPhone), findsNothing);
+      expect(field(Strings.fieldWhatsapp), findsNothing);
       expect(find.text(Strings.otpSend), findsNothing);
     });
 
@@ -505,7 +505,7 @@ void main() {
       await pumpAuth(tester, const RegisterScreen());
       await sendCode(tester);
       await tapText(tester, Strings.otpChangeNumber);
-      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldWhatsapp), findsOneWidget);
       expect(field(Strings.otpCodeLabel), findsNothing);
       // The same phone is still cooling down; the button says so.
       expect(find.text(Strings.otpResendIn(60)), findsOneWidget);
@@ -520,7 +520,7 @@ void main() {
       expect(find.text(Strings.registerStepDetailsLead), findsOneWidget);
       expect(find.text('+963933123456'), findsOneWidget);
       expect(field(Strings.fieldName), findsOneWidget);
-      expect(field(Strings.fieldPhone), findsNothing);
+      expect(field(Strings.fieldWhatsapp), findsNothing);
       expect(fake.bodies['verifyOtp'], {
         'challenge_id': 'ch-1',
         'code': '123456',
@@ -608,7 +608,7 @@ void main() {
       await type(tester, Strings.fieldName, 'ليلى');
       await type(tester, Strings.fieldPassword, 'secret123');
       await tapText(tester, Strings.registerSubmit);
-      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldWhatsapp), findsOneWidget);
       expect(find.text('خادم: PHONE_NOT_VERIFIED'), findsOneWidget);
       expect(session.state.isAuthenticated, isFalse);
     });
@@ -621,7 +621,7 @@ void main() {
       await type(tester, Strings.fieldName, 'ليلى');
       await type(tester, Strings.fieldPassword, 'secret123');
       await tapText(tester, Strings.registerSubmit);
-      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldWhatsapp), findsOneWidget);
       expect(find.text('خادم: PHONE_TAKEN'), findsOneWidget);
     });
 
@@ -665,7 +665,7 @@ void main() {
       expect(find.text(Strings.errPhoneRequired), findsOneWidget);
 
       await tester.enterText(field(Strings.fieldName), ' ');
-      await type(tester, Strings.fieldPhone, '0933123456');
+      await type(tester, Strings.fieldWhatsapp, '0933123456');
       await tapText(tester, Strings.otpSend);
       expect(find.text(Strings.errNameRequired), findsOneWidget);
       expect(fake.count('requestOtp'), 0);
@@ -725,7 +725,7 @@ void main() {
       await pumpAuth(tester, const CompleteProfileScreen(profile: profile));
       await sendCode(tester);
       await enterCode(tester, '123456');
-      expect(field(Strings.fieldPhone), findsOneWidget);
+      expect(field(Strings.fieldWhatsapp), findsOneWidget);
       expect(find.text('خادم: PHONE_NOT_VERIFIED'), findsOneWidget);
     });
 

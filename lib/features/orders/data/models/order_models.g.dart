@@ -31,6 +31,7 @@ OrderDelivery _$OrderDeliveryFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       currency: json['currency'] as String? ?? 'SYP',
       feePaidToCarrier: json['fee_paid_to_carrier'] as bool? ?? false,
+      carrierName: json['carrier_name'] as String?,
     );
 
 Map<String, dynamic> _$OrderDeliveryToJson(OrderDelivery instance) =>
@@ -39,7 +40,17 @@ Map<String, dynamic> _$OrderDeliveryToJson(OrderDelivery instance) =>
       'name': instance.name,
       'currency': instance.currency,
       'fee_paid_to_carrier': instance.feePaidToCarrier,
+      'carrier_name': instance.carrierName,
     };
+
+OrderRecipient _$OrderRecipientFromJson(Map<String, dynamic> json) =>
+    OrderRecipient(
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+    );
+
+Map<String, dynamic> _$OrderRecipientToJson(OrderRecipient instance) =>
+    <String, dynamic>{'name': instance.name, 'phone': instance.phone};
 
 OrderItem _$OrderItemFromJson(Map<String, dynamic> json) => OrderItem(
   name: json['name'] as String,
@@ -135,6 +146,9 @@ OrderDetail _$OrderDetailFromJson(Map<String, dynamic> json) => OrderDetail(
   status: json['status'] as String,
   statusLabel: json['status_label'] as String,
   delivery: OrderDelivery.fromJson(json['delivery'] as Map<String, dynamic>),
+  recipient: json['recipient'] == null
+      ? null
+      : OrderRecipient.fromJson(json['recipient'] as Map<String, dynamic>),
   paymentMethod: json['payment_method'] as String? ?? 'cod',
   paymentStatus: json['payment_status'] as String? ?? 'pending',
   shippingAddress: json['shipping_address'] as Map<String, dynamic>?,
@@ -168,6 +182,7 @@ Map<String, dynamic> _$OrderDetailToJson(OrderDetail instance) =>
       'payment_method': instance.paymentMethod,
       'payment_status': instance.paymentStatus,
       'delivery': instance.delivery.toJson(),
+      'recipient': instance.recipient?.toJson(),
       'shipping_address': instance.shippingAddress,
       'customer_notes': instance.customerNotes,
       'gift_message': instance.giftMessage,

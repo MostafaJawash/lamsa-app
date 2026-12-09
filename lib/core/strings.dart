@@ -57,6 +57,7 @@ abstract final class Strings {
   static const fieldName = 'الاسم';
   static const fieldNameHint = 'مثلًا: ليلى أحمد';
   static const fieldPhone = 'رقم الهاتف';
+  static const fieldWhatsapp = 'أدخل رقم الواتساب';
   static const fieldPhoneHint = '933 123 456';
   static const fieldCountryCode = 'رمز البلد';
   static const fieldPassword = 'كلمة المرور';
@@ -283,6 +284,18 @@ abstract final class Strings {
   static const checkoutPaidToCarrier = 'تُدفع للناقل';
   static const checkoutFree = 'التوصيل مجاني';
   static const checkoutDeliveryFee = 'رسم التوصيل:';
+  static String checkoutCarrierVia(String carrier) =>
+      'سيتم شحنها لك عبر $carrier';
+  static const checkoutRecipientName = 'الاسم الثلاثي لمستلم الطلب';
+  static const checkoutRecipientNameHint = 'مثلًا: محمد أحمد خالد';
+  static const checkoutRecipientPhone = 'رقم هاتف إشعار وصول الشحنة';
+  static const checkoutRecipientPhoneHint =
+      'ستصل رسالة شركة الشحن على هذا الرقم، وهو رقم حسابك افتراضيًا. غيّره إن كان المستلم شخصًا آخر.';
+  static const checkoutRecipientNameInvalid =
+      'أدخل اسم المستلم الكامل (كلمتان على الأقل).';
+  static const checkoutRecipientPhoneRequired = 'أدخل رقم هاتف المستلم.';
+  static const orderCarrier = 'شركة الشحن';
+  static const orderRecipient = 'المستلم';
   static const checkoutConfirm = 'تأكيد الطلب';
   static const checkoutConfirming = 'جارٍ تأكيد الطلب…';
   static const checkoutNotifyHint = 'سيصلك إشعار عند كل تغيير في حالة الطلب.';

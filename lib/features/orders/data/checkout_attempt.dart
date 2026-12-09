@@ -14,6 +14,8 @@ final class AttemptSnapshot extends Equatable {
     required this.notes,
     required this.gift,
     required this.totals,
+    this.recipientName = '',
+    this.recipientPhone = '',
   });
 
   final int addressId;
@@ -21,11 +23,23 @@ final class AttemptSnapshot extends Equatable {
   final String notes;
   final String gift;
 
+  /// Carrier-shipped orders only ('' otherwise).
+  final String recipientName;
+  final String recipientPhone;
+
   /// The per-currency totals the customer is looking at, `{currency: amount}`.
   final Map<String, String> totals;
 
   @override
-  List<Object?> get props => [addressId, method, notes, gift, totals];
+  List<Object?> get props => [
+        addressId,
+        method,
+        notes,
+        gift,
+        recipientName,
+        recipientPhone,
+        totals,
+      ];
 }
 
 /// `[{currency, amount}]` as the backend returns it to `{SYP: "...", USD: "..."}`,
@@ -63,6 +77,11 @@ String _canonical(AttemptSnapshot s) => jsonEncode([
       s.method,
       s.notes.trim(),
       s.gift.trim(),
+      // Only when set, so an order without a recipient keeps its old key.
+      if (s.recipientName.trim().isNotEmpty || s.recipientPhone.trim().isNotEmpty) ...[
+        s.recipientName.trim(),
+        s.recipientPhone.trim(),
+      ],
       [
         for (final c in const ['SYP', 'USD']) [c, s.totals[c]],
       ],

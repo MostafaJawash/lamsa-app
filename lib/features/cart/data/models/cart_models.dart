@@ -274,6 +274,7 @@ final class DeliveryQuote extends Equatable {
     this.amountToFreeShipping,
     this.requiresAddress = true,
     this.feePaidToCarrier = false,
+    this.carrierName,
     this.totals = const [],
   });
 
@@ -293,6 +294,9 @@ final class DeliveryQuote extends Equatable {
   /// The fee is paid to the carrier on delivery (provincial shipping): show
   /// the backend's note instead of adding money to the order.
   final bool feePaidToCarrier;
+
+  /// The shipping company of a carrier-paid method ("via X"), set by the admin.
+  final String? carrierName;
   final List<CurrencyAmount> totals;
 
   Map<String, dynamic> toJson() => _$DeliveryQuoteToJson(this);
@@ -309,6 +313,7 @@ final class DeliveryQuote extends Equatable {
         amountToFreeShipping,
         requiresAddress,
         feePaidToCarrier,
+        carrierName,
         totals,
       ];
 }

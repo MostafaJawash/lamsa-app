@@ -117,6 +117,7 @@ class PhoneInput extends StatelessWidget {
     required this.controller,
     this.error,
     this.onChanged,
+    this.label = Strings.fieldPhone,
     super.key,
   });
 
@@ -125,6 +126,9 @@ class PhoneInput extends StatelessWidget {
   final TextEditingController controller;
   final String? error;
   final ValueChanged<String>? onChanged;
+
+  /// "رقم الهاتف" by default; the screens whose code arrives on WhatsApp say so.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +180,7 @@ class PhoneInput extends StatelessWidget {
                     ],
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
-                      labelText: Strings.fieldPhone,
+                      labelText: label,
                       hintText: Strings.fieldPhoneHint,
                       errorText: error,
                       errorMaxLines: 3,

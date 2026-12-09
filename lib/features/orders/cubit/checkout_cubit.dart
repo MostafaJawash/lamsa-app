@@ -41,6 +41,8 @@ final class CheckoutState extends Equatable {
     this.methodCode,
     this.notes = '',
     this.gift = '',
+    this.recipientName = '',
+    this.recipientPhone = '',
     this.placing = false,
     this.notice,
     this.error,
@@ -57,6 +59,11 @@ final class CheckoutState extends Equatable {
   final String? methodCode;
   final String notes;
   final String gift;
+
+  /// Carrier-shipped orders: who receives it (empty until typed) and the phone
+  /// the carrier notifies (the account's number until changed).
+  final String recipientName;
+  final String recipientPhone;
   final bool placing;
   final CheckoutNotice? notice;
 
@@ -86,6 +93,9 @@ final class CheckoutState extends Equatable {
   /// The totals the customer is looking at: the quote's, else the subtotals.
   List<CurrencyAmount> get totals => quote?.totals ?? cart.subtotals;
 
+  /// Province shipping: the customer says who receives the order.
+  bool get needsRecipient => quote?.feePaidToCarrier ?? false;
+
   bool get canPlace => address != null && quote != null && !placing;
 
   CheckoutState copyWith({
@@ -97,6 +107,8 @@ final class CheckoutState extends Equatable {
     Object? methodCode = _keep,
     String? notes,
     String? gift,
+    String? recipientName,
+    String? recipientPhone,
     bool? placing,
     Object? notice = _keep,
     Object? error = _keep,
@@ -114,6 +126,8 @@ final class CheckoutState extends Equatable {
             identical(methodCode, _keep) ? this.methodCode : methodCode as String?,
         notes: notes ?? this.notes,
         gift: gift ?? this.gift,
+        recipientName: recipientName ?? this.recipientName,
+        recipientPhone: recipientPhone ?? this.recipientPhone,
         placing: placing ?? this.placing,
         notice: identical(notice, _keep) ? this.notice : notice as CheckoutNotice?,
         error: identical(error, _keep) ? this.error : error as String?,
@@ -133,6 +147,8 @@ final class CheckoutState extends Equatable {
         methodCode,
         notes,
         gift,
+        recipientName,
+        recipientPhone,
         placing,
         notice,
         error,
@@ -143,6 +159,10 @@ final class CheckoutState extends Equatable {
 }
 
 const _keep = Object();
+
+/// Trimmed, inner whitespace collapsed (the backend does the same).
+String _cleanName(String value) =>
+    value.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
 
 /// Checkout (real order placement), mirroring lamsa-web's rules:
 ///
@@ -168,9 +188,10 @@ final class CheckoutCubit extends Cubit<CheckoutState> {
     required this._cart,
     Future<void> Function(Duration)? delay,
     String Function()? newAttempt,
+    String accountPhone = '',
   })  : _delay = delay ?? _realDelay,
         _newAttempt = newAttempt ?? newAttemptId,
-        super(const CheckoutState());
+        super(CheckoutState(recipientPhone: accountPhone));
 
   final CartApi _cartApi;
   final OrdersApi _orders;
@@ -269,6 +290,12 @@ final class CheckoutCubit extends Cubit<CheckoutState> {
 
   void setGift(String value) => emit(state.copyWith(gift: value));
 
+  void setRecipientName(String value) =>
+      emit(state.copyWith(recipientName: value));
+
+  void setRecipientPhone(String value) =>
+      emit(state.copyWith(recipientPhone: value));
+
   /// A new address was saved from the checkout: select it.
   Future<void> addressAdded(Address address) =>
       load(addressId: address.id, methodCode: state.methodCode);
@@ -293,6 +320,8 @@ final class CheckoutCubit extends Cubit<CheckoutState> {
       method: q.code,
       notes: state.notes,
       gift: state.gift,
+      recipientName: q.feePaidToCarrier ? _cleanName(state.recipientName) : '',
+      recipientPhone: q.feePaidToCarrier ? state.recipientPhone.trim() : '',
       totals: totalsToMap(q.totals),
     );
   }
@@ -315,6 +344,18 @@ final class CheckoutCubit extends Cubit<CheckoutState> {
       emit(state.copyWith(error: Strings.checkoutNotesTooLong(checkoutNoteMax)));
       return;
     }
+    if (quote.feePaidToCarrier) {
+      final name = _cleanName(state.recipientName);
+      if (name.split(' ').length < 2 || name.runes.length > 100) {
+        emit(state.copyWith(error: Strings.checkoutRecipientNameInvalid));
+        return;
+      }
+      final phone = state.recipientPhone.trim();
+      if (phone.isEmpty || phone.runes.length > 32) {
+        emit(state.copyWith(error: Strings.checkoutRecipientPhoneRequired));
+        return;
+      }
+    }
     final snapshot = _snapshot()!;
     final key = idempotencyKey(state.attemptId, snapshot);
     final request = OrderRequest(
@@ -323,6 +364,8 @@ final class CheckoutCubit extends Cubit<CheckoutState> {
       expectedTotals: snapshot.totals,
       customerNotes: state.notes.trim().isEmpty ? null : state.notes.trim(),
       giftMessage: state.gift.trim().isEmpty ? null : state.gift.trim(),
+      recipientName: quote.feePaidToCarrier ? snapshot.recipientName : null,
+      recipientPhone: quote.feePaidToCarrier ? snapshot.recipientPhone : null,
     );
     emit(state.copyWith(placing: true, error: null, notice: null));
     try {

@@ -224,7 +224,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(Strings.completeLead), findsOneWidget);
 
-        await enter(tester, Strings.fieldPhone, '0933123456');
+        await enter(tester, Strings.fieldWhatsapp, '0933123456');
         await tapButton(tester, Strings.otpSend);
         expect(fake.bodies['requestOtp']!['signup_token'], 'tok-1');
         await enter(tester, Strings.otpCodeLabel, '123456');
@@ -244,7 +244,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(Strings.otpRegisterPhoneLead), findsOneWidget);
 
-      await enter(tester, Strings.fieldPhone, '0933123456');
+      await enter(tester, Strings.fieldWhatsapp, '0933123456');
       await tapButton(tester, Strings.otpSend);
       expect(find.text(Strings.otpSentTo('+963933123456')), findsOneWidget);
 
