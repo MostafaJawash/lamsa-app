@@ -731,6 +731,13 @@ class _Totals extends StatelessWidget {
             amounts: [],
             note: Strings.checkoutPaidToCarrier,
           )
+        else if (orderTotalsOf(t, (x) => x.shippingFee)
+            .every((a) => (double.tryParse(a.amount) ?? 1) == 0))
+          const AmountRow(
+            label: Strings.cartDelivery,
+            amounts: [],
+            note: Strings.checkoutFree,
+          )
         else
           AmountRow(
             label: Strings.cartDelivery,

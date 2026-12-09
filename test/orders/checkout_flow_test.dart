@@ -56,6 +56,48 @@ void main() {
       expect(find.text(Strings.orderNumber(7)), findsOneWidget); // the order screen
     });
 
+    testWidgets('a courier fee above zero is shown as the real fee, never as a trial or free', (tester) async {
+      final f = await AppFlow.launch(tester);
+      await f.open(tester, Routes.checkout);
+      expect(find.text('${Strings.checkoutDeliveryFee} ${formatAmount('15000.00', 'SYP')}'), findsOneWidget);
+      expect(money('15000.00', 'SYP'), findsOneWidget); // the summary row
+      expect(find.text(Strings.checkoutFree), findsNothing);
+      expect(find.textContaining('تجريبي'), findsNothing);
+    });
+
+    testWidgets('a courier fee of exactly zero reads "free delivery" instead of a number', (tester) async {
+      final cartApi = CheckoutCartApi()
+        ..build = (g) {
+          final base = checkoutCart(governorate: g);
+          return Cart(
+            lines: base.lines,
+            itemsCount: base.itemsCount,
+            linesCount: base.linesCount,
+            subtotals: base.subtotals,
+            totals: base.totals,
+            canCheckout: true,
+            deliveryQuotes: const [
+              DeliveryQuote(
+                code: 'damascus_courier',
+                name: 'توصيل دمشق',
+                currency: 'SYP',
+                fee: '0.00',
+                isFree: true,
+                totals: [
+                  CurrencyAmount(currency: 'SYP', amount: '100000.00'),
+                  CurrencyAmount(currency: 'USD', amount: '8.50'),
+                ],
+              ),
+            ],
+          );
+        };
+      final f = await AppFlow.launch(tester, cartApi: cartApi);
+      await f.open(tester, Routes.checkout);
+      expect(find.text(Strings.checkoutFree), findsWidgets); // the card and the summary row
+      expect(find.textContaining(Strings.checkoutDeliveryFee), findsNothing);
+      expect(money('0.00', 'SYP'), findsNothing);
+    });
+
     testWidgets('a province address shows province shipping with the paid-to-carrier note', (tester) async {
       final f = await AppFlow.launch(tester, addressList: [addr(1, governorate: 'aleppo', isDefault: true)]);
       await f.open(tester, Routes.checkout);

@@ -354,11 +354,13 @@ class _QuoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.lamsa;
     final theme = Theme.of(context).textTheme;
+    // Words for the trailing slot; a real fee gets its own line under the name,
+    // where a long amount cannot overflow the row.
     final fee = quote.feePaidToCarrier
         ? Strings.checkoutPaidToCarrier
         : quote.isFree
             ? Strings.checkoutFree
-            : formatAmount(quote.fee, quote.currency);
+            : null;
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -393,6 +395,14 @@ class _QuoteCard extends StatelessWidget {
                         quote.description!,
                         style: theme.bodySmall!.copyWith(color: c.muted),
                       ),
+                    if (fee == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '${Strings.checkoutDeliveryFee} ${formatAmount(quote.fee, quote.currency)}',
+                          style: theme.titleSmall,
+                        ),
+                      ),
                     if (quote.feePaidToCarrier)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -405,7 +415,7 @@ class _QuoteCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Spacing.sm),
-              Text(fee, style: theme.titleSmall),
+              if (fee != null) Text(fee, style: theme.titleSmall),
             ],
           ),
         ),

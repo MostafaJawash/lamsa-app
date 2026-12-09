@@ -281,7 +281,8 @@ abstract final class Strings {
   static const checkoutCarrierPaid =
       'تُدفع أجرة الشحن لشركة الشحن عند الاستلام';
   static const checkoutPaidToCarrier = 'تُدفع للناقل';
-  static const checkoutFree = 'مجاني';
+  static const checkoutFree = 'التوصيل مجاني';
+  static const checkoutDeliveryFee = 'رسم التوصيل:';
   static const checkoutConfirm = 'تأكيد الطلب';
   static const checkoutConfirming = 'جارٍ تأكيد الطلب…';
   static const checkoutNotifyHint = 'سيصلك إشعار عند كل تغيير في حالة الطلب.';
